@@ -1,0 +1,46 @@
+{
+  "name": "lights-out",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "server:dev": "wrangler dev --port 1999",
+    "build": "tsc -p tsconfig.app.json --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -p tsconfig.app.json --noEmit && tsc -p tsconfig.server.json --noEmit && tsc -p tsconfig.node.json --noEmit",
+    "test": "vitest run",
+    "sim": "tsx scripts/simulate.ts",
+    "test:ws": "tsx scripts/ws-smoke.ts",
+    "test:ui": "node scripts/ui-test.mjs",
+    "deploy:server": "wrangler deploy",
+    "deploy:client": "npm run build && wrangler pages deploy dist --project-name lights-out"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
+    "partysocket": "^1.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "three": "^0.187.0",
+    "tone": "^15.1.22"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261209.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.187.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "partyserver": "^0.5.10",
+    "puppeteer-core": "^25.19.0",
+    "tailwindcss": "^4.3.5",
+    "tsx": "^4.23.15",
+    "typescript": "~5.9",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.172.1"
+  },
+  "author": "LaughingHermit",
+  "description": "LIGHTS OUT — Hide. Stay quiet. Don't laugh. Made with 💖 by LaughingHermit"
+}

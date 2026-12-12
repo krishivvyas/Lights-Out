@@ -1,0 +1,15 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "lights-out",
+  "main": "server/index.ts",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "durable_objects": {
+    "bindings": [
+      { "name": "Room", "class_name": "Room" },
+      { "name": "Matchmaker", "class_name": "Matchmaker" }
+    ]
+  },
+  // the free plan needs SQLite-backed classes
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room", "Matchmaker"] }]
+}

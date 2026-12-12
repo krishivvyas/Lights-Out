@@ -1,0 +1,14 @@
+{
+  "name": "LIGHTS OUT",
+  "short_name": "LIGHTS OUT",
+  "description": "Hide as anything. Seek in the dark.",
+  "start_url": "/",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#232d66",
+  "theme_color": "#232d66",
+  "icons": [
+    { "src": "/art/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/art/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

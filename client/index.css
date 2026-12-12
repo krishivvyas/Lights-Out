@@ -1,0 +1,201 @@
+@import "tailwindcss";
+
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+  overscroll-behavior: none;
+  background: #141a33;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.game-surface {
+  touch-action: none;
+  overflow: hidden;
+}
+
+.joy-base {
+  position: absolute;
+  width: 112px;
+  height: 112px;
+  margin: -56px 0 0 -56px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.12);
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  pointer-events: none;
+}
+.joy-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 52px;
+  height: 52px;
+  border-radius: 9999px;
+  background: rgba(255, 220, 150, 0.85);
+  transform: translate(-50%, -50%);
+}
+
+/* ---------- HUD ---------- */
+.hud-btn {
+  border-radius: 9999px;
+  background: rgba(0, 0, 0, 0.55);
+  padding: 0.45rem 0.9rem;
+  font-size: 0.85rem;
+  font-weight: 800;
+  min-height: 40px;
+}
+.menu-btn {
+  border-radius: 1.1rem;
+  padding: 0.9rem 1.6rem;
+  font-weight: 900;
+  min-height: 48px;
+  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.25);
+  transition: transform 0.12s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.menu-btn:active { transform: scale(0.94) translateY(3px); }
+.act-btn {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  color: #1b1630;
+  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.35), 0 0 24px rgba(255, 200, 120, 0.25);
+  transition: transform 0.1s cubic-bezier(0.3, 1.6, 0.5, 1), opacity 0.2s;
+  touch-action: none;
+}
+.act-btn:active:not(:disabled) { transform: scale(0.9); }
+.act-btn:disabled { opacity: 0.45; filter: grayscale(0.6); }
+.act-main { width: 118px; height: 118px; background: radial-gradient(circle at 35% 30%, #ffe7a3, #ffb648); }
+.act-small { width: 76px; height: 76px; background: radial-gradient(circle at 35% 30%, #d8f1ff, #7cc3ff); }
+.kbd {
+  position: absolute;
+  bottom: -6px;
+  right: -4px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.7);
+  color: #fff;
+  font-size: 9px;
+  padding: 1px 4px;
+}
+@media (pointer: coarse) { .kbd { display: none; } }
+.emote-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 9999px;
+  background: rgba(0, 0, 0, 0.45);
+  font-size: 1.4rem;
+}
+.emote-btn:active { transform: scale(0.9); }
+.timer-pulse { animation: pulse 1s ease-in-out infinite; }
+.heard-pulse { animation: pulse 0.6s ease-in-out infinite; }
+@keyframes pulse { 50% { transform: scale(1.07); } }
+.role-card { position: relative; overflow: hidden; animation: cardFlip 0.7s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+/* a light sweep across the card right after it flips */
+.role-card::after {
+  content: "";
+  position: absolute;
+  inset: -20% auto -20% -60%;
+  width: 45%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+  transform: skewX(-18deg);
+  animation: sweep 0.9s 0.55s ease-out both;
+  pointer-events: none;
+}
+@keyframes sweep { from { left: -60%; } to { left: 130%; } }
+@keyframes cardFlip {
+  from { transform: perspective(800px) rotateY(90deg) scale(0.7); opacity: 0; }
+  to { transform: perspective(800px) rotateY(0) scale(1); opacity: 1; }
+}
+.panel-pop { animation: pop 0.4s cubic-bezier(0.2, 1.5, 0.4, 1) both; }
+@keyframes pop { from { transform: scale(0.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.feed-item { animation: slideIn 0.35s cubic-bezier(0.2, 1.3, 0.4, 1) both; }
+@keyframes slideIn { from { transform: translateX(-30px); opacity: 0; } to { transform: none; opacity: 1; } }
+.sticker { animation: slap 0.8s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+@keyframes slap {
+  0% { transform: scale(2.2) rotate(-14deg); opacity: 0; }
+  35% { transform: scale(0.92) rotate(4deg); opacity: 1; }
+  55% { transform: scale(1.04) rotate(-4deg); }
+  72% { transform: scale(0.99) rotate(1deg); }
+  86% { transform: scale(1.01) rotate(-3deg); }
+  100% { transform: scale(1) rotate(-2deg); }
+}
+.caught-splash {
+  -webkit-text-stroke: 3px #3b2f3a;
+  paint-order: stroke fill;
+  text-shadow: 0 0 0 #fbf8f1, 0 6px 0 rgba(0, 0, 0, 0.35);
+  animation: splash 1.6s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+@keyframes splash {
+  0% { transform: scale(0.2) rotate(-8deg); opacity: 0; }
+  20% { transform: scale(1.15) rotate(3deg); opacity: 1; }
+  30% { transform: scale(1) rotate(-2deg); }
+  80% { opacity: 1; transform: scale(1) translateY(-6px); }
+  100% { opacity: 0; transform: scale(0.95) translateY(-24px); }
+}
+.confetti span {
+  position: absolute;
+  top: 40%;
+  border-radius: 2px;
+  animation-name: confetti;
+  animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1);
+  animation-fill-mode: both;
+}
+@keyframes confetti {
+  0% { transform: translate(0, 0) rotate(0); opacity: 1; }
+  25% { transform: translate(calc(var(--dx) * 0.5), -32vh) rotate(calc(var(--rot) * 0.3)); }
+  100% { transform: translate(var(--dx), 70vh) rotate(var(--rot)); opacity: 0.9; }
+}
+.act-btn:not(:disabled):active .act-icon, .emote-btn:active img { animation: boing 0.35s cubic-bezier(0.2, 1.8, 0.4, 1); }
+@keyframes boing { 0% { transform: scale(0.7); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .role-card, .role-card::after, .panel-pop, .feed-item, .sticker, .timer-pulse, .heard-pulse, .caught-splash { animation: none; }
+  .caught-splash { opacity: 1; }
+  .confetti { display: none; }
+}
+
+/* home key art: the seeker's torch beam sways a little */
+@keyframes beam-sway { 0%, 100% { opacity: 0.85; transform-origin: 86% 80%; rotate: -1.5deg; } 50% { opacity: 1; rotate: 1.5deg; } }
+.beam-sway { animation: beam-sway 5s ease-in-out infinite; transform-origin: 86% 80%; }
+@media (prefers-reduced-motion: reduce) { .beam-sway { animation: none; } }
+
+/* ---------- noise meter / radar ---------- */
+.noise-panel {
+  width: clamp(168px, 20vw, 232px);
+  border-radius: 1.1rem;
+  background: rgba(20, 22, 48, 0.78);
+  padding: 0.5rem 0.7rem;
+  transition: background 0.2s;
+}
+.noise-heard { background: rgba(190, 58, 42, 0.92); animation: heardPulse 0.6s ease-in-out infinite; }
+@keyframes heardPulse { 50% { box-shadow: 0 0 0 6px rgba(255, 170, 140, 0.45); } }
+.noise-near { background: rgba(150, 92, 20, 0.9); }
+.noise-bars { position: relative; display: flex; align-items: flex-end; gap: 2px; height: 30px; margin-top: 4px; }
+.noise-bars i { flex: 1; border-radius: 3px; transition: background 0.1s; }
+.noise-bars b { position: absolute; top: -2px; bottom: -2px; width: 2px; background: #fff; opacity: 0.8; }
+.mic-row { display: flex; align-items: center; gap: 0.45rem; width: 100%; min-height: 40px; margin-top: 4px; }
+.radar-glow {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 110px 24px rgba(246, 178, 80, 0.6);
+  transition: opacity 0.25s;
+}
+@media (max-height: 480px) {
+  .noise-panel { width: 168px; padding: 0.3rem 0.6rem; }
+  .noise-bars { height: 20px; }
+}
+@media (prefers-reduced-motion: reduce) { .noise-heard { animation: none; } }
+
+/* portrait phones: keep the top bar to one row, the meter drops below it, emotes move to the left */
+@media (max-width: 560px) {
+  .noise-panel { position: absolute; top: 5.4rem; right: 0.75rem; width: 168px; }
+  .home-label { display: none; }
+  .timer { padding-inline: 0.7rem; white-space: nowrap; }
+  .hud-btn { white-space: nowrap; }
+  .emote-bar { left: 0.75rem !important; translate: none !important; }
+}
