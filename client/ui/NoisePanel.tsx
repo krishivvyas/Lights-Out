@@ -38,7 +38,7 @@ function Bars({ level, mark }: { level: number; mark?: number }) {
   );
 }
 
-function MicRow({ mic }: { mic: Mic }) {
+export function MicRow({ mic }: { mic: Mic }) {
   const state = useSyncExternalStore(mic.subscribe, mic.getState);
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {

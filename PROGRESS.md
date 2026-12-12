@@ -16,21 +16,21 @@
 - [x] 6 Animation & juice — verified 2026-12-12: client/game/fx.ts (GPU point particles: poof dust+sparkles, dust rings, foot dust, ghost burst; pop-up sprites BONK!/BOO!/emote bubbles; flashlight dust motes); kid rig: breathing, look-around, bouncy walk w/ squash-stretch + lean, pop-in / squash-spin vanish, caught sequence (prop jitters → kid bursts out with "!" → dizzy stars → floats up into a wispy, glowing ghost), stun dizzy stars; props: elastic transform pop + settle wobble, hop anticipation/arc/landing squash + dust ring; seeker: torch sway while walking, flicker worsens below 50 % battery, catch = flash + 0.25 s slow-mo + camera punch-in; house: swaying curtains, spinning ceiling fans (fade near you), moonlight shafts; UI: role-card light sweep, CAUGHT! splash, award sticker wobble, results confetti, icon boing; haptics (client/game/haptics.ts); Reduce motion respected (OS setting; no shake/punch/slow-mo, smaller tweens). Seekers only see puffs they could see (no visual leak of out-of-sight transforms/BOO fakes). typecheck ✅ tests ✅ play-test desktop+phone ✅ juice-test ✅ 0 console errors. Deferred: XP bar sparkle + unlock confetti (no XP until Phase 12), action sounds (Phase 7).
 - [x] 6b REDESIGN — 2026-12-12 (user request): painted cut-out kids/props/furniture (client/game/sprites.ts, characters.ts; propMeshes.ts deleted), long-lens camera, house bright + warm for hiders/ghosts and dark ONLY for the seeker, hiders walk around while disguised (slow, noisy, settles on a tile), HUD noise meter + live mic waveform + seeker radar (ui/NoisePanel.tsx, voice/mic.ts), better map gen. `npm run sim` 1001 rounds each: easy 64.7%, **normal 47.9%**, hard 41.5%, 0 violations, 0 leaks. creep-test desktop + phone landscape ✅
 - [x] 7 Audio — 2026-12-12: 31 synthesized SFX (audio/sfx.ts), positional + wall-muffled (audio/audio.ts), adaptive Tone.js music home/hide/seek (audio/music.ts, lazy-loaded), event mapping (audio/director.ts), volume panel (ui/SoundButton.tsx). audio-test ✅ (levels + music follows phase). NOT checked by ear: a human should listen once. Unlock jingle waits for Phase 12.
-- [ ] 8 Online (PartyServer)
-- [ ] 9 Proximity voice
-- [ ] 10 Quick Join
-- [ ] 11 UI screens + admin panel
+- [x] 8 Online — 2026-12-12: server/roomCore.ts (all room rules, no Cloudflare APIs, unit-tested) + room.ts / matchmaker.ts / registry.ts / index.ts shells, wrangler.jsonc; client net/online.ts (reconnect, seat key), game/prediction.ts, ui/Home.tsx, ui/Lobby.tsx, routes / · /r/CODE · /practice. Vitest 39 ✅, test:ws ✅ (wrangler dev), test:online ✅ (two Chrome contexts, repeated runs). Rooms keep state in memory only and freeze while empty, close after 60 s.
+- [x] 9 Proximity voice — 2026-12-12: client/voice/proximity.ts (WebRTC mesh, smaller id offers, sessions, watchdog, replaceTrack per peer), volumes decided by the server in shared/views.ts voiceMix (`View.voice`, `View.voiceTo`), hold-to-talk (V / Talk button), per-player mute + report, music ducking, public rooms opt-in, optional Cloudflare TURN. test:voice ✅ (two Chromes, fake mic: lobby, mute, ptt, off/on, volume follows server 24/24). NOT tested: real networks / phones, TURN.
+- [x] 10 Quick Join — 2026-12-12: done together with Phase 8 (registry.ts, seat reservation, 10 s public countdown, online counter).
+- [x] 11 UI screens + admin — 2026-12-12: settings panel (sound, picture quality, less movement, colour-blind rings; ui/SoundButton.tsx + profile/prefs.ts), Credits, interactive Tutorial (/tutorial, ui/Tutorial.tsx), 🛡️ test tools inside settings (ui/AdminPanel.tsx; online needs ADMIN_KEY). test:ui ✅ desktop, portrait, landscape. Left out: Locker (needs XP, Phase 12), mic device picker, bot debug overlay.
 - [ ] 12 Profiles / Supabase
 - [ ] 13 Perf + mobile + PWA
 - [ ] 14 README, CREDITS, final tests, deploy (with approval)
 
 ## Current state
-- Working on: Phase 8 (online rooms).
-- Last verified commands: npm run typecheck ✅ | npm test ✅ (27) | npm run sim ✅ (normal 47.9%) | scripts/play-test.mjs desktop ✅ (0 console errors)
-- Known issues / TODO: ESLint/Prettier not installed yet; HUD is functional but unstyled (Phase 11); scripts/ui-test.mjs not written yet (play-test.mjs covers practice flow)
+- Next: Phase 12 (XP, locker, optional Supabase login: ask the user before creating anything in the cloud), then 13 (PWA, real phones), 14 (deploy, with approval).
+- Last verified commands: npm run typecheck ✅ | npm test ✅ (40) | npm run sim ✅ (normal 47.9%) | scripts/play-test.mjs desktop ✅ (0 console errors)
+- Known issues / TODO: ESLint/Prettier not installed yet; HUD is functional but unstyled (Phase 11); browser tests read window.__lo and window.__audio (dev only)
 
 ## Running / deployed
-- Local: client :5173 (npx vite), server :1999 (not built yet)
+- Local: client :5173 (npx vite), server :1999 (npm run server:dev; add `--persist-to <folder outside OneDrive>` if .wrangler gets locked)
 - Prod server: not deployed | Prod client: not deployed
 - Secrets set: none
 
@@ -41,6 +41,8 @@
 - `window.__lo = {ctl, transport}` exposed for browser tests (admin cmds: skip, plus30, minus30, forceSeeker, battery, modifier, endRound, reveal, spawnBot, removeBot).
 
 ## Notes for the next session
+- Lights are a FIXED pool (lighting.ts). Never add/remove lights or dispose the old house before the new one has drawn: Three.js then recompiles every shader and weak GPUs freeze for seconds.
+- README.md exists (2026-12-12); update its feature list when phases land.
 - Art: edit art/src/*.py and rerun `python art/src/build_all.py` (needs numpy + Pillow and the claude-drawing lib; path overridable with env CLAUDE_DRAWING_LIB). UI paths live in client/ui/art.ts. Phase 5 skipped: curtains texture, cosmetic icons (no cosmetics yet), per-colour emote sticker variants.
 - Kids are sprites with front/side/back views (6×4 frame sheets kid-0..7.webp); props/furniture come from atlases + JSON metadata in client/game/*-atlas.json. build_all.py takes ~8 min.
 - More browser checks: `scripts/creep-test.mjs` (walk while disguised + fake mic), `scripts/audio-test.mjs` (every SFX level + music moods).

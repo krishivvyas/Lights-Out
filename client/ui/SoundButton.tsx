@@ -1,25 +1,52 @@
 import { useState, useSyncExternalStore } from "react";
 import { audio } from "../audio/audio";
+import type { GameController } from "../game/controller";
+import { prefs, type Prefs } from "../profile/prefs";
+import AdminPanel from "./AdminPanel";
+import { ART } from "./art";
 import { S } from "./strings";
 
-/** 🔊 button with a small volume panel (remembered on this device). */
-export default function SoundButton({ align = "left" }: { align?: "left" | "right" }) {
+/** ⚙️ One settings panel for every screen: sound, picture quality, comfort. Remembered on this device. */
+export default function SettingsButton({ align = "left", ctl }: { align?: "left" | "right"; ctl?: GameController }) {
   const v = useSyncExternalStore(audio.subscribe, audio.getVol);
+  const p = useSyncExternalStore(prefs.subscribe, prefs.get);
   const [open, setOpen] = useState(false);
+  const [admin, setAdmin] = useState(false);
   return (
     <div className="pointer-events-auto relative">
-      <button className="hud-btn" aria-expanded={open} aria-label={S.sound.title} onClick={() => { setOpen(!open); audio.play("click"); }}>{v.muted ? "🔇" : "🔊"}</button>
+      <button className="hud-btn !px-2" aria-expanded={open} aria-label={S.settings} title={S.settings} onClick={() => { setOpen(!open); audio.play("click"); }}>
+        <img src={ART.icon("settings")} alt="" className="h-7 w-7" draggable={false} />
+      </button>
       {open && (
-        <div className={`absolute top-12 z-30 w-60 rounded-2xl bg-[#1b2246]/95 p-4 text-left text-sm text-white shadow-2xl panel-pop ${align === "left" ? "left-0" : "right-0"}`}>
+        <div className={`settings-panel panel-pop ${align === "left" ? "left-0" : "right-0"}`} role="dialog" aria-label={S.settings}>
           {(["master", "music", "sfx", "voice"] as const).map((k) => (
-            <label key={k} className="mb-2 flex items-center gap-2">
+            <label key={k} className="flex items-center gap-2">
               <span className="w-16 text-xs font-bold">{S.sound[k]}</span>
               <input type="range" min={0} max={1} step={0.05} value={v[k]} className="h-8 min-w-0 flex-1 accent-amber-400" onChange={(e) => audio.setVol({ [k]: +e.target.value })} />
             </label>
           ))}
-          <button className="hud-btn w-full" onClick={() => audio.setVol({ muted: !v.muted })}>{v.muted ? S.sound.unmute : S.sound.mute}</button>
+          <Check label={S.sound.mute} on={v.muted} set={(muted) => audio.setVol({ muted })} />
+          <label className="mt-2 flex items-center justify-between gap-2 text-xs font-bold">
+            {S.picture}
+            <select className="rounded-lg bg-[#fff6e3] px-2 py-2 text-[#2a2140]" value={p.quality} onChange={(e) => prefs.set({ quality: e.target.value as Prefs["quality"] })}>
+              {(["auto", "low", "medium", "high"] as const).map((q) => <option key={q} value={q}>{S.quality[q]}</option>)}
+            </select>
+          </label>
+          <Check label={S.calm} on={p.calm} set={(calm) => prefs.set({ calm })} />
+          <Check label={S.safeColors} on={p.safeColors} set={(safeColors) => prefs.set({ safeColors })} />
+          {ctl && <button className="hud-btn mt-2 w-full" onClick={() => setAdmin(!admin)}>🛡️ {S.admin}</button>}
+          {ctl && admin && <AdminPanel ctl={ctl} />}
         </div>
       )}
     </div>
+  );
+}
+
+function Check({ label, on, set }: { label: string; on: boolean; set: (v: boolean) => void }) {
+  return (
+    <label className="flex min-h-[38px] items-center justify-between gap-2 text-xs font-bold">
+      {label}
+      <input type="checkbox" className="h-5 w-5 accent-amber-400" checked={on} onChange={(e) => set(e.target.checked)} />
+    </label>
   );
 }

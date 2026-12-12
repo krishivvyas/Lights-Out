@@ -68,6 +68,8 @@ export interface Player {
   settleTo: Vec | null;
   lastScrape: number;
   lastTalkNoise: number;
+  /** last time the microphone was above the noise gate */
+  voiceAt: number;
   emoteCd: number;
   score: number;
   seekCount: number;
@@ -175,7 +177,7 @@ export class Engine {
       x: spawn.x, y: spawn.y, dir: 0, mx: 0, my: 0, moving: false,
       dis: null, propId: "", propRot: 0, disSince: 0, undisT: 0, transformCd: 0, hopCd: 0, hopT: 0, hopTo: null,
       battery: RULES.batterySeconds, listenCd: 0, listenT: 0, lastListenAt: -99, stunT: 0, pokeCd: 0, booLeft: RULES.booPerRound, caughtT: 0, noiseLvl: 0, settleTo: null, lastScrape: -99,
-      mic: 0, heard: false, lastTalkNoise: -9, emoteCd: 0, score: 0, seekCount: 0, stats: emptyStats(), brain: null,
+      mic: 0, heard: false, lastTalkNoise: -9, voiceAt: -9, emoteCd: 0, score: 0, seekCount: 0, stats: emptyStats(), brain: null,
     };
     // late joiners don't get a free pass on seeking
     if (this.players.size) p.seekCount = Math.min(...[...this.players.values()].map((q) => q.seekCount));
@@ -438,6 +440,7 @@ export class Engine {
         break;
       case "mic":
         p.mic = p.role === "spectator" ? 0 : m.v;
+        if (m.v >= RULES.micNoiseGate) p.voiceAt = this.time;
         break;
     }
   }
@@ -916,6 +919,7 @@ export class Engine {
   private stepVoices(dt: number) {
     const seekers = this.seekers();
     for (const p of this.players.values()) {
+      if (p.mic >= RULES.micNoiseGate) p.voiceAt = this.time;
       p.heard = false;
       if (p.role !== "hider") continue;
       if (this.phase !== "seek" && this.phase !== "hide") continue;

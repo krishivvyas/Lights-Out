@@ -314,7 +314,7 @@ export class RoomCore {
       case "signal": {
         // WebRTC handshake only; voice itself goes browser to browser
         const to = this.sessionOf(m.to);
-        if (to && to !== s) this.send(to, { t: "signal", from: s.pid, data: m.data });
+        if (to && to !== s && e.settings.voice !== "off") this.send(to, { t: "signal", from: s.pid, data: m.data });
         break;
       }
       case "admin":

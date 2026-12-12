@@ -23,7 +23,7 @@ export default function Hud({ ctl, onHome, onPlayAgain }: { ctl: GameController;
     return () => { window.removeEventListener("keydown", down); window.removeEventListener("keyup", up); };
   }, []);
 
-  if (!v) return null;
+  if (!v || v.phase === "lobby") return null;
   const name = (id: string) => st.roster.find((r) => r.id === id)?.name ?? "?";
   const you = v.you;
   const inRound = v.phase === "reveal" || v.phase === "hide" || v.phase === "seek";
@@ -35,9 +35,9 @@ export default function Hud({ ctl, onHome, onPlayAgain }: { ctl: GameController;
         <div className="flex flex-col items-start gap-2">
           <div className="flex gap-2">
             <button className="hud-btn pointer-events-auto" onClick={onHome} aria-label={S.home}>←<span className="home-label"> {S.home}</span></button>
-            <SoundButton />
+            <SoundButton ctl={ctl} />
           </div>
-          <div className="flex flex-col gap-1">
+          <div className="feed-list flex flex-col gap-1">
             {st.feed.map((f) => (
               <div key={f.id} className="feed-item rounded-xl bg-black/60 px-3 py-1 text-sm">{f.text}</div>
             ))}
@@ -58,6 +58,8 @@ export default function Hud({ ctl, onHome, onPlayAgain }: { ctl: GameController;
           {(you.role === "hider" || (you.role === "seeker" && v.phase === "seek")) && inRound && <NoisePanel v={v} mic={ctl.mic} />}
         </div>
       </div>
+
+      {st.notice && <div role="status" className="absolute inset-x-0 top-36 z-20 mx-auto w-fit max-w-[90vw] rounded-full bg-amber-200 px-4 py-2 text-center text-sm font-black text-[#2a2140]">{st.notice}</div>}
 
       {/* role hint */}
       {v.phase === "seek" && you.role === "ghost" && you.caught <= 0 && <Hint text={S.youreGhost} />}
@@ -91,7 +93,7 @@ export default function Hud({ ctl, onHome, onPlayAgain }: { ctl: GameController;
         <div className="caught-splash absolute inset-x-0 top-[30%] text-center text-6xl font-black tracking-wide text-[#d9573f]">{S.caught}</div>
       )}
 
-      {(board || v.phase === "roundEnd") && v.phase !== "matchEnd" && <Scoreboard roster={st.roster} you={you.id} />}
+      {(board || v.phase === "roundEnd") && v.phase !== "matchEnd" && <Scoreboard ctl={ctl} roster={st.roster} you={you.id} />}
       {v.phase === "roundEnd" && st.summary && (
         <div className="absolute inset-x-0 top-[18%] mx-auto w-[min(92vw,520px)] rounded-3xl bg-[#1b2246]/95 p-5 text-center shadow-2xl panel-pop">
           <div className="text-2xl font-black text-amber-200">{st.summary.seekerWon ? S.seekerWins : S.hidersWin}</div>
@@ -165,6 +167,19 @@ function Actions({ ctl, v }: { ctl: GameController; v: View }) {
   }
   return (
     <div className="pointer-events-auto absolute bottom-[max(16px,env(safe-area-inset-bottom))] right-[max(16px,env(safe-area-inset-right))] flex flex-col items-end gap-3">
+      {ctl.voice && ctl.store.state.settings?.voice === "ptt" && you.role !== "spectator" && (
+        <button
+          className="act-btn act-small !h-14 !w-14"
+          onPointerDown={(e) => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); if (ctl.mic.state === "off" || ctl.mic.state === "muted" || ctl.mic.state === "denied") void ctl.mic.toggle(); ctl.voice?.hold(true); }}
+          onPointerUp={() => ctl.voice?.hold(false)}
+          onPointerCancel={() => ctl.voice?.hold(false)}
+          aria-label={S.talk}
+        >
+          <Icon src={ART.icon("mic")} size="h-7 w-7" text="text-xl" />
+          <span className="text-[10px] font-bold">{S.talk}</span>
+          <kbd className="kbd">V</kbd>
+        </button>
+      )}
       {second && (
         <button
           className="act-btn act-small"
@@ -209,17 +224,30 @@ function CooldownRing({ frac }: { frac: number }) {
   );
 }
 
-function Scoreboard({ roster, you }: { roster: RosterEntry[]; you: string }) {
+function Scoreboard({ ctl, roster, you }: { ctl: GameController; roster: RosterEntry[]; you: string }) {
   const rows = roster.slice().sort((a, b) => b.score - a.score);
   return (
-    <div className="absolute right-3 top-28 w-64 rounded-2xl bg-black/70 p-3 text-sm">
+    <div className="pointer-events-auto absolute right-3 top-28 z-20 w-72 rounded-2xl bg-black/70 p-3 text-sm">
       {rows.map((r) => (
         <div key={r.id} className={`flex items-center justify-between gap-2 py-0.5 ${r.id === you ? "text-amber-200" : ""}`}>
           <span className="truncate">{ROLE_ICON[r.role]} {r.name} {r.bot && <span className="text-[10px] opacity-70">🤖</span>}{r.admin && " 🛡️"}</span>
-          <span className="font-mono">{r.score}</span>
+          <span className="flex items-center gap-1"><PeerTools ctl={ctl} r={r} you={you} /><span className="font-mono">{r.score}</span></span>
         </div>
       ))}
     </div>
+  );
+}
+
+/** mute / report another real person */
+export function PeerTools({ ctl, r, you }: { ctl: GameController; r: RosterEntry; you: string }) {
+  const [told, setTold] = useState(false);
+  if (!ctl.voice || r.bot || r.id === you) return null;
+  const off = ctl.voice.muted.has(r.id);
+  return (
+    <>
+      <button className="h-9 w-9" aria-pressed={off} aria-label={off ? S.unmuteVoice(r.name) : S.muteVoice(r.name)} title={off ? S.unmuteVoice(r.name) : S.muteVoice(r.name)} onClick={() => ctl.voice?.toggleMute(r.id)}>{off ? "🔇" : "🔊"}</button>
+      <button className="h-9 w-9" disabled={told} aria-label={S.report(r.name)} title={S.report(r.name)} onClick={() => { setTold(true); ctl.transport.send({ t: "report", id: r.id }); ctl.notice(S.reported); }}>{told ? "✓" : "🚩"}</button>
+    </>
   );
 }
 

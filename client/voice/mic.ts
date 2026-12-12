@@ -44,14 +44,20 @@ export class Mic {
       stream.getAudioTracks()[0]?.addEventListener("ended", () => this.stop());
       this.timer = setInterval(() => this.tick(), 50);
       this.set("on");
+      this.apply();
     } catch {
       this.set("denied");
     }
   }
 
+  private open = true;
+  /** push-to-talk: the mic only listens while open */
+  setOpen(open: boolean) { this.open = open; this.apply(); }
+  private apply() { this.stream?.getAudioTracks().forEach((t) => { t.enabled = this.open && this.state !== "muted"; }); }
+
   private mute(m: boolean) {
-    this.stream?.getAudioTracks().forEach((t) => { t.enabled = !m; });
     this.set(m ? "muted" : "on");
+    this.apply();
   }
 
   private tick() {

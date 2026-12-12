@@ -1,1 +1,129 @@
-# Lights-Out
+# LIGHTS OUT
+
+![LIGHTS OUT](public/art/share-card.png)
+
+**Hide as anything. Seek in the dark. Don't laugh.**
+
+A multiplayer hide-and-seek game for the browser, on phones and computers. Hiders turn into cushions, kettles and potted plants in a hand-painted house. One seeker walks through the dark with a torch, looking for the cushion that wasn't there before. If you use your microphone, the seeker can hear you giggle.
+
+No account, no download, no ads.
+
+Made with 💖 by LaughingHermit
+
+## How to play
+
+| You are | What you do |
+|---|---|
+| 🫣 **Hider** | Stand near an object and become a copy of it. You can walk around as the object, but it's slow and it scrapes. For you the house is brightly lit. |
+| 🔦 **Seeker** | The house is dark. Use your torch, watch the noise radar, and poke anything suspicious. A wrong poke leaves you dizzy for a moment. Pick up batteries before the torch dies. |
+| 👻 **Ghost** | You were caught. Float through walls and use your one BOO to help or trick the seeker. |
+
+A round is 20 seconds of hiding and 2½ minutes of seeking. Everyone gets a turn as the seeker. Bots fill the empty seats.
+
+### Controls
+
+| | Keyboard | Touch |
+|---|---|---|
+| Move | Arrow keys or WASD | Drag anywhere on the left |
+| Become / unhide / poke | Space | Big button |
+| Hop / listen / BOO | E | Small button |
+| Talk (hold-to-talk rooms) | Hold V | Talk button |
+| Emotes | 1 to 4 | Emote bar |
+| Scores | Hold Tab | Tap the "hiding" counter |
+
+New here? Tap **How to Play** for a short hands-on tutorial.
+
+## Run it on your computer
+
+You need [Node.js](https://nodejs.org) 22 or newer.
+
+```bash
+npm install
+npm run dev          # the game:        http://localhost:5173
+npm run server:dev   # the game server: http://127.0.0.1:1999 (second terminal)
+```
+
+**Practice** and **How to Play** need only the first command, because the whole game runs inside the browser. Quick Join and rooms also need the server.
+
+In development the page looks for the server on port 1999 of the same computer. For a deployed build, copy `.env.example` to `.env.local` and set `VITE_SERVER_HOST`.
+
+## Tests
+
+| Command | What it checks |
+|---|---|
+| `npm run typecheck` | TypeScript for client, server and scripts |
+| `npm test` | Rules, house generator, online rooms, Quick Join |
+| `npm run sim` | 1,000 bot rounds per difficulty: win rate, broken rules, leaked hiding places |
+| `npm run test:ws` | A live server: join, drop, rejoin, limits (needs `server:dev`) |
+| `npm run test:online` | Two real browsers in one room (needs `dev` and `server:dev`) |
+| `npm run test:voice` | Two browsers really talking, with a fake microphone (needs `dev` and `server:dev`) |
+| `npm run test:audio` | Every sound effect and the music (needs `dev`) |
+| `npm run test:ui` | Menus, settings and the whole tutorial (needs `dev`) |
+| `node scripts/play-test.mjs` | A whole practice match, with screenshots (needs `dev`) |
+| `node scripts/creep-test.mjs` | Walking while disguised, and the mic meter (needs `dev`) |
+
+The browser tests use your installed Chrome. Set `CHROME_PATH` if it isn't in the usual place.
+
+## How it works
+
+```
+shared/   The game itself: rules, houses, bots. Runs on the server AND in the browser.
+server/   Cloudflare Worker. One Durable Object per room, plus one matchmaker.
+client/   React screens, Three.js house, Web Audio sound, networking.
+art/src/  Python scripts that paint every picture.
+scripts/  Simulations and browser tests.
+tests/    Unit tests.
+```
+
+- **The server decides everything.** Browsers only send inputs such as "walk left" or "poke".
+- **Cheating by reading network data doesn't work.** For the seeker, a disguised hider arrives as an ordinary object with the same fields as a real one. The simulation and unit tests check this.
+- **Leaving never breaks a round.** A bot takes over right away, and the same browser gets its seat back when it returns.
+- **Sounds are made in code.** There are no audio files.
+
+More detail: the full design is in [docs/prompt.md](docs/prompt.md), the art guide in [art/STYLE.md](art/STYLE.md), and current status in [PROGRESS.md](PROGRESS.md).
+
+### Repainting the art
+
+```bash
+python art/src/build_all.py   # about 8 minutes; needs numpy, Pillow and the claude-drawing library
+```
+
+## Privacy
+
+- The microphone is off until you tap it. Nothing is ever recorded.
+- The game server only receives a loudness number from 0 to 1, never sound.
+- Voice goes directly from browser to browser, so people you talk with could see your IP address. In public rooms nobody connects to you until you tap the microphone.
+- Your voice is only sent to players who are allowed to hear you at that moment.
+- Your nickname, colour, volume settings and a random seat key are stored in your own browser.
+
+## Deploying
+
+Both parts fit Cloudflare's free tier.
+
+```bash
+npx wrangler login
+npm run deploy:server                  # prints the server address
+# put that address in .env.local as VITE_SERVER_HOST, without https://
+npm run deploy:client
+```
+
+Optional server secrets, set with `npx wrangler secret put NAME`:
+
+| Name | Purpose |
+|---|---|
+| `ADMIN_KEY` | Unlocks the test panel online. Without it, admin is off. |
+| `TURN_KEY_ID`, `TURN_KEY_API_TOKEN` | Cloudflare TURN relay, for players whose networks block direct voice connections. |
+
+## Check on real devices
+
+Automated tests can't cover these:
+
+- [ ] Joystick and buttons on a real phone, both ways up
+- [ ] Microphone permission: allow, deny, then allow again
+- [ ] Sound starts on an iPhone after the first tap
+- [ ] Smoothness on a mid-range phone
+- [ ] Listen to the music and effects for a full match
+
+## Credits
+
+Every library, service and asset is listed in [CREDITS.md](CREDITS.md). All of them are free to use.

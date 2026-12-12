@@ -16,6 +16,8 @@ export type Mood = "seek" | "hide" | "ghost" | "closet" | "bright";
 
 const NIGHT = new THREE.Color(0x8fa6ff), EVENING = new THREE.Color(0xfff0da);
 const NIGHT_FLOOR = new THREE.Color(0x2a2140), EVENING_FLOOR = new THREE.Color(0xcdb8b0);
+/** night-lights lit at once (the nearest ones) */
+const NIGHT_POOL = 6;
 /** warm: 0 = moonlit night, 1 = cosy lamp-lit evening */
 const MOODS: Record<Mood, { hemi: number; moon: number; glow: number; warm: number }> = {
   seek: { hemi: 0.16, moon: 0.22, glow: 1.0, warm: 0 },
@@ -30,9 +32,14 @@ export class Lighting {
   moon = new THREE.DirectionalLight(0x9fb8ff, 0.25);
   /** small personal light around the local player (matches the server's 2.2-tile near sight) */
   glow = new THREE.PointLight(0xffd9a8, 1, 3.2, 1.4);
-  private nightLights: THREE.PointLight[] = [];
-  private nlBase: number[] = [];
-  private flashlights = new Map<string, { light: THREE.SpotLight; target: THREE.Object3D; flicker: number; walk: number; dip: number }>();
+  /**
+   * Three.js recompiles EVERY shader when the number of lights changes (a freeze of seconds on weak GPUs). So the
+   * number never changes: a fixed pool, where unused lights just have intensity 0.
+   */
+  private nightLights = Array.from({ length: NIGHT_POOL }, () => new THREE.PointLight(0xffb066, 0, 3.6, 1.5));
+  private nightSpots: { x: number; z: number; base: number; phase: number }[] = [];
+  /** slot 0 is the local seeker's torch and the only one that casts shadows */
+  private torches = Array.from({ length: 3 }, () => ({ id: "", light: new THREE.SpotLight(0xfff1c9, 0, RULES.flashlightRange + 1, (RULES.flashlightAngleDeg / 2) * (Math.PI / 180), 0.35, 1.2), walk: 0, dip: 0 }));
   private moodNow = { hemi: 0.2, moon: 0.25, glow: 1, warm: 0 };
   private thunderT = 0;
   private group = new THREE.Group();
@@ -42,55 +49,32 @@ export class Lighting {
 
   constructor(private scene: THREE.Scene, private renderer: THREE.WebGLRenderer) {
     this.moon.position.set(-6, 14, -8);
-    this.group.add(this.hemi, this.moon, this.moon.target, this.glow);
+    this.group.add(this.hemi, this.moon, this.moon.target, this.glow, ...this.nightLights);
+    for (const t of this.torches) this.group.add(t.light, t.light.target);
     scene.add(this.group);
   }
 
   setHouse(L: HouseLayout) {
-    for (const l of this.nightLights) { this.group.remove(l); l.dispose(); }
-    this.nightLights = [];
-    this.nlBase = [];
-    for (const n of L.nightLights) {
-      const l = new THREE.PointLight(0xffb066, 2.2, 3.6, 1.5);
-      l.position.set(n.x + 0.5 + n.nx * 0.65, 0.5, n.y + 0.5 + n.ny * 0.65);
-      this.group.add(l);
-      this.nightLights.push(l);
-      this.nlBase.push(1.4 + Math.random() * 0.4);
-    }
+    this.nightSpots = L.nightLights.map((n, i) => ({ x: n.x + 0.5 + n.nx * 0.65, z: n.y + 0.5 + n.ny * 0.65, base: 1.4 + Math.random() * 0.4, phase: i * 2 }));
     this.moon.target.position.set(L.w / 2, 0, L.h / 2);
     this.moon.position.set(L.w / 2 - 8, 16, L.h / 2 - 10);
   }
 
-  /** Create/update/remove spotlights for visible seekers. */
+  /** Point the torches at what the visible seekers are lighting. */
   syncFlashlights(list: { id: string; obj: THREE.Object3D; dir: number; range: number; battery: number; moving?: boolean }[], time: number) {
-    const seen = new Set<string>();
+    for (const t of this.torches) if (t.id && !list.some((f) => f.id === t.id && (t === this.torches[0]) === (f.id === this.shadowOwner))) { t.id = ""; t.light.intensity = 0; }
     for (const f of list) {
-      seen.add(f.id);
-      let fl = this.flashlights.get(f.id);
-      if (!fl) {
-        const light = new THREE.SpotLight(0xfff1c9, 40, RULES.flashlightRange + 1, (RULES.flashlightAngleDeg / 2) * (Math.PI / 180), 0.35, 1.2);
-        const target = new THREE.Object3D();
-        light.target = target;
-        this.group.add(light, target);
-        fl = { light, target, flicker: 0, walk: 0, dip: 0 };
-        this.flashlights.set(f.id, fl);
-      }
-      const ownShadow = f.id === this.shadowOwner && QUALITY[this.quality].shadows;
-      if (fl.light.castShadow !== ownShadow) {
-        fl.light.castShadow = ownShadow;
-        fl.light.shadow.mapSize.set(QUALITY[this.quality].shadow || 512, QUALITY[this.quality].shadow || 512);
-        fl.light.shadow.camera.near = 0.3;
-        fl.light.shadow.bias = -0.002;
-        fl.light.shadow.map?.dispose();
-        fl.light.shadow.map = null as unknown as THREE.WebGLRenderTarget;
-      }
+      const own = f.id === this.shadowOwner;
+      const fl = own ? this.torches[0] : this.torches.find((t, i) => i > 0 && t.id === f.id) ?? this.torches.find((t, i) => i > 0 && !t.id);
+      if (!fl) continue;
+      if (fl.id !== f.id) { fl.id = f.id; fl.walk = fl.dip = 0; }
       const p = f.obj.position;
       // the torch bobs with the walk and breathes a little when standing
       fl.walk += ((f.moving ? 1 : 0) - fl.walk) * 0.15;
       const sway = Math.sin(time * 10) * 0.07 * fl.walk + Math.sin(time * 1.7) * 0.015;
       const dir = f.dir + sway;
       fl.light.position.set(p.x + Math.cos(dir) * 0.25, 1.05 + Math.abs(Math.sin(time * 10)) * 0.04 * fl.walk, p.z + Math.sin(dir) * 0.25);
-      fl.target.position.set(p.x + Math.cos(dir) * f.range, 0, p.z + Math.sin(dir) * f.range);
+      fl.light.target.position.set(p.x + Math.cos(dir) * f.range, 0, p.z + Math.sin(dir) * f.range);
       fl.light.distance = f.range + 1;
       // flicker grows as the battery drains: none above 50 %, occasional dips below, sputtering when dead
       const dead = f.battery <= 0;
@@ -103,12 +87,8 @@ export class Lighting {
       else if (dead) flick = 0.7 + Math.random() * 0.25;
       fl.light.intensity = 40 * flick;
     }
-    for (const [id, fl] of this.flashlights) {
-      if (seen.has(id)) continue;
-      this.group.remove(fl.light, fl.target);
-      fl.light.dispose();
-      this.flashlights.delete(id);
-    }
+    // nobody needs a shadow map from a torch that is off
+    this.torches[0].light.shadow.autoUpdate = !!this.torches[0].id;
   }
 
   thunder() {
@@ -145,21 +125,35 @@ export class Lighting {
     this.moon.intensity = this.moodNow.moon + flash * 0.6;
     this.glow.intensity = this.moodNow.glow;
     this.glow.position.set(focus.x, 1.4, focus.z);
-    this.nightLights.forEach((l, i) => { l.intensity = this.nlBase[i] * (0.85 + 0.15 * Math.sin(time * 1.3 + i * 2)) * (mood === "closet" ? 0 : 1); });
-    for (const fl of this.flashlights.values()) fl.light.visible = mood !== "closet";
+    // the pool goes to the night-lights nearest the camera
+    const near = this.nightSpots.length > NIGHT_POOL
+      ? this.nightSpots.slice().sort((a, b) => Math.hypot(a.x - focus.x, a.z - focus.z) - Math.hypot(b.x - focus.x, b.z - focus.z))
+      : this.nightSpots;
+    this.nightLights.forEach((l, i) => {
+      const n = near[i];
+      l.intensity = n && mood !== "closet" ? n.base * (0.85 + 0.15 * Math.sin(time * 1.3 + n.phase)) : 0;
+      if (n) l.position.set(n.x, 0.5, n.z);
+    });
+    if (mood === "closet") for (const t of this.torches) t.light.intensity = 0;
   }
 
   setQuality(q: Quality) {
     this.quality = q;
     this.renderer.shadowMap.enabled = QUALITY[q].shadows;
     this.renderer.setPixelRatio(Math.min(QUALITY[q].dpr, window.devicePixelRatio || 1));
-    // force shadow re-config
-    for (const fl of this.flashlights.values()) { fl.light.castShadow = !fl.light.castShadow; }
+    const own = this.torches[0].light, size = QUALITY[q].shadow || 512;
+    own.castShadow = QUALITY[q].shadows;
+    own.shadow.camera.near = 0.3;
+    own.shadow.bias = -0.002;
+    own.shadow.mapSize.set(size, size);
+    own.shadow.map?.dispose();
+    own.shadow.map = null as unknown as THREE.WebGLRenderTarget;
+    own.shadow.needsUpdate = true;
   }
 
   dispose() {
     for (const l of this.nightLights) l.dispose();
-    for (const fl of this.flashlights.values()) fl.light.dispose();
+    for (const t of this.torches) t.light.dispose();
     this.hemi.dispose();
     this.moon.dispose();
     this.glow.dispose();

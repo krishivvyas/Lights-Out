@@ -159,6 +159,37 @@ describe("online room", () => {
     expect(room.engine!.phase).toBe("lobby");
   });
 
+  it("voice: the seeker hears only people who make sound, ghosts stay inaudible to the living", () => {
+    const { room, a } = create();
+    const b = join(room, "Bela"), c = join(room, "Cara");
+    const e = room.engine!;
+    say(room, a, { t: "settings", s: { modifiers: false } });
+    e.forcedSeeker = a.id;
+    say(room, a, { t: "start" });
+    const ear = (x: Fake) => new Map((x.last("view")!.v.voice ?? []).map((h) => [h[0], h]));
+    room.tick(0.05);
+    expect(ear(a).get(b.id)![1]).toBe(1); // between rounds everybody hears everybody
+    e.phaseT = 0.01; run(room, 0.2);
+    say(room, b, { t: "mic", v: 0.6 }); run(room, 0.1);
+    expect(ear(a).get(b.id)).toEqual([b.id, 0.5, 9, 0, 1]); // through the closet door: no direction
+    say(room, b, { t: "mic", v: 0 });
+    e.phaseT = 0.01; run(room, 1);
+    const [pa, pb, pc] = [a, b, c].map((x) => e.players.get(x.id)!);
+    pb.x = pa.x; pb.y = pa.y; pc.x = pa.x; pc.y = pa.y;
+    pa.role = "seeker"; pb.role = pc.role = "hider";
+    room.tick(0.05);
+    expect(ear(a).size).toBe(0); // both stand right there, silent: nothing is revealed
+    expect(a.last("view")!.v.voiceTo).toBe("*");
+    expect(ear(b).get(c.id)![1]).toBe(1);
+    say(room, b, { t: "mic", v: 0.6 }); room.tick(0.05);
+    expect([...ear(a).keys()]).toEqual([b.id]);
+    pc.role = "ghost";
+    say(room, c, { t: "mic", v: 0.9 }); room.tick(0.05);
+    expect(ear(a).has(c.id) || ear(b).has(c.id)).toBe(false);
+    expect(c.last("view")!.v.voiceTo).toEqual([]);
+    expect(ear(c).get(b.id)![1]).toBe(0.4);
+  });
+
   it("public rooms start by themselves", () => {
     const room = new RoomCore("PUBL"), a = join(room, "Asha", { create: true, pub: true });
     expect(a.last("roster")!.startsIn).toBe(ROOM.publicCountdown);

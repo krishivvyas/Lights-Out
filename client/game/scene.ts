@@ -122,6 +122,14 @@ export class GameScene {
   }
 
   /** Reduce motion: no camera shake / punch-in / slow-mo, smaller tweens. */
+  applyPrefs(quality: Quality | "auto", calm: boolean, safeColors: boolean) {
+    this.qualityMgr.auto = quality === "auto";
+    if (quality !== "auto" && quality !== this.lighting.quality) { this.lighting.setQuality(quality); this.resize(); }
+    this.reduceMotion = calm;
+    const c = safeColors ? [0xffffff, 0xf0e442, 0x0072b2] : [0xffd166, 0x7ee8ff, 0xb48cff];
+    this.ringMats.forEach((m, i) => m.color.setHex(c[i]));
+  }
+
   get reduceMotion() { return this._reduceMotion; }
   set reduceMotion(v: boolean) {
     this._reduceMotion = v;
@@ -130,8 +138,18 @@ export class GameScene {
     if (v) { this.shake = 0; this.punch = 0; this.slowT = 0; }
   }
 
+  get torchShadows() { return this.lighting.quality !== "low"; }
+
+  private oldHouses: ReturnType<typeof buildHouse>[] = [];
   setHouse(L: HouseLayout) {
-    if (this.house) { this.scene.remove(this.house.group); this.house.dispose(); }
+    if (this.house) {
+      // free the old house only after the new one has been drawn: disposing first also throws away the compiled
+      // shaders both share, and recompiling them freezes weak GPUs
+      const old = this.house;
+      this.scene.remove(old.group);
+      this.oldHouses.push(old);
+      setTimeout(() => { if (this.oldHouses.includes(old)) { this.oldHouses.splice(this.oldHouses.indexOf(old), 1); old.dispose(); } }, 3000);
+    }
     this.house = buildHouse(L);
     this.scene.add(this.house.group);
     this.lighting.setHouse(L);
@@ -496,6 +514,8 @@ export class GameScene {
     for (const ch of [...this.entities.values(), ...this.leaving.values()]) ch.dispose();
     this.entities.clear();
     this.leaving.clear();
+    for (const h of this.oldHouses) h.dispose();
+    this.oldHouses = [];
     if (this.house) this.house.dispose();
     this.lighting.dispose();
     this.fx.dispose();

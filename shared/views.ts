@@ -7,7 +7,7 @@
  */
 import type { Engine, Player } from "./engine";
 import { RULES } from "./rules";
-import { hasLineOfSight } from "./grid";
+import { hasLineOfSight, wallsBetween } from "./grid";
 import type { PlayerView, PropTuple, View, ViewEvent } from "./types";
 
 const NEAR_SIGHT = 2.2;
@@ -155,6 +155,7 @@ export function buildView(e: Engine, id: string, opts: ViewOpts = {}): View {
     batteries: e.batteries.filter((b) => b.alive).map((b) => [round2(b.x), round2(b.y)]),
     ripples,
     voices,
+    ...(opts.bot ? undefined : voiceMix(e, me)),
     events,
     thunder: e.time - e.lastThunder < 5 ? round2(e.time - e.lastThunder) : -1,
     houseVersion: e.houseVersion,
@@ -180,6 +181,40 @@ export function eventsFor(e: Engine, me: Player, seekerView = me.role === "seeke
     events.push(out);
   }
   return events;
+}
+
+/** "walls" value for the seeker listening through the closet door */
+export const CLOSET_MUFFLE = 9;
+
+/** How loud the listener hears the speaker, by the rules (0 = not at all). */
+function hears(e: Engine, listener: Player, speaker: Player): number {
+  if (e.phase !== "hide" && e.phase !== "seek") return 1;
+  const gone = (p: Player) => p.role === "ghost" || p.role === "spectator";
+  if (gone(speaker)) return gone(listener) ? 1 : 0; // the living can't hear ghosts
+  if (gone(listener)) return 0.4;
+  if (e.phase === "hide" && listener.role === "seeker") return 0.5;
+  return e.voiceGain(listener, speaker);
+}
+
+/** Voice volumes for the real people in the room (bots have no microphone). */
+function voiceMix(e: Engine, me: Player): Pick<View, "voice" | "voiceTo"> {
+  const voice: NonNullable<View["voice"]> = [], voiceTo: string[] = [];
+  const playing = e.phase === "hide" || e.phase === "seek";
+  for (const p of e.players.values()) {
+    if (p === me || p.bot) continue;
+    if (hears(e, p, me) > 0) voiceTo.push(p.id);
+    const g = hears(e, me, p);
+    if (g < 0.03) continue;
+    const talking = e.time - p.voiceAt < 0.6;
+    if (playing && me.role === "seeker" && !talking) continue;
+    const near = playing && (me.role === "hider" || me.role === "seeker");
+    const closet = near && e.phase === "hide" && me.role === "seeker";
+    const walls = closet ? CLOSET_MUFFLE : near ? wallsBetween(e.grid, me, p, 4) : 0;
+    const pan = near && !closet ? Math.round(Math.max(-0.75, Math.min(0.75, (p.x - me.x) / 6)) * 4) / 4 : 0;
+    voice.push([p.id, Math.round(g * 20) / 20, walls, pan, talking ? 1 : 0]);
+  }
+  // the list would tell a seeker who is near, and everybody may hear the seeker anyway
+  return { voice, voiceTo: playing && me.role === "seeker" ? "*" : voiceTo };
 }
 
 /** Talking level of p as heard by me (0 if I can't hear them). */

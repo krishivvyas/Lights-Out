@@ -64,7 +64,7 @@ export interface HouseMeshes {
   features: WallFeatureMesh[];
   /** animated bits (see animateHouse) */
   curtains: { pivot: THREE.Object3D; side: number; phase: number }[];
-  fans: { blades: THREE.Object3D; mat: THREE.MeshStandardMaterial; x: number; z: number; speed: number }[];
+  fans: { blades: THREE.Object3D; mat: THREE.MeshLambertMaterial; x: number; z: number; speed: number }[];
   shaftMat: THREE.MeshBasicMaterial;
   dispose(): void;
 }
@@ -84,7 +84,7 @@ function colorGeometry(geo: THREE.BufferGeometry, color: number, keepUv = false)
 export function buildHouse(L: HouseLayout): HouseMeshes {
   const group = new THREE.Group();
   const disposables: { dispose(): void }[] = [];
-  const vcMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0 });
+  const vcMat = new THREE.MeshLambertMaterial({ vertexColors: true });
   disposables.push(vcMat);
 
   // ---- floors: one quad per tile, coloured by room, painted wood or tile texture multiplied on top ----
@@ -105,7 +105,7 @@ export function buildHouse(L: HouseLayout): HouseMeshes {
   }
   for (const kind of ["wood", "tile"] as const) {
     if (!floorGeos[kind].length) continue;
-    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0, map: tex(kind === "wood" ? "tex-floor-wood.webp" : "tex-floor-tile.webp") });
+    const mat = new THREE.MeshLambertMaterial({ vertexColors: true, map: tex(kind === "wood" ? "tex-floor-wood.webp" : "tex-floor-tile.webp") });
     const floor = new THREE.Mesh(mergeGeometries(floorGeos[kind]), mat);
     floor.receiveShadow = true;
     floor.name = "floor";
@@ -120,7 +120,7 @@ export function buildHouse(L: HouseLayout): HouseMeshes {
     g.rotateX(-Math.PI / 2);
     const uv = g.attributes.uv as THREE.BufferAttribute;
     for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * (L.w + pad * 2) / 3, uv.getY(k) * (L.h + pad * 2) / 3);
-    const mat = new THREE.MeshStandardMaterial({ color: 0x3f5a4a, roughness: 1, map: tex("tex-grass.webp") });
+    const mat = new THREE.MeshLambertMaterial({ color: 0x3f5a4a, map: tex("tex-grass.webp") });
     const ground = new THREE.Mesh(g, mat);
     ground.position.set(L.w / 2, -0.02, L.h / 2);
     ground.receiveShadow = true;
@@ -130,7 +130,7 @@ export function buildHouse(L: HouseLayout): HouseMeshes {
   }
 
   // ---- rugs: a round painted rug in the middle of living rooms and bedrooms ----
-  const rugMat = new THREE.MeshStandardMaterial({ map: tex("rug-round.webp", false), transparent: true, roughness: 1, depthWrite: false });
+  const rugMat = new THREE.MeshLambertMaterial({ map: tex("rug-round.webp", false), transparent: true, depthWrite: false });
   const rugGeo = new THREE.PlaneGeometry(1, 1);
   rugGeo.rotateX(-Math.PI / 2);
   disposables.push(rugMat, rugGeo);
@@ -164,7 +164,7 @@ export function buildHouse(L: HouseLayout): HouseMeshes {
   }
   const wallGeo = new THREE.BoxGeometry(1, 1, 1);
   wallGeo.translate(0, 0.5, 0);
-  const wallMat = new THREE.MeshStandardMaterial({ roughness: 0.95, map: tex("tex-wall.webp") });
+  const wallMat = new THREE.MeshLambertMaterial({ map: tex("tex-wall.webp") });
   const walls = new THREE.InstancedMesh(wallGeo, wallMat, wallInfo.length);
   const m = new THREE.Matrix4();
   wallInfo.forEach((w, i) => {
@@ -227,7 +227,7 @@ export function buildHouse(L: HouseLayout): HouseMeshes {
   const winMat = new THREE.MeshBasicMaterial({ color: 0x9fc4ff, transparent: true, opacity: 0.85 });
   const winGeo = new THREE.PlaneGeometry(0.7, 0.9);
   const frameGeo = new THREE.PlaneGeometry(0.82, 1.02);
-  const frameMat = new THREE.MeshStandardMaterial({ color: 0xf3ead6, roughness: 0.9 });
+  const frameMat = new THREE.MeshLambertMaterial({ color: 0xf3ead6 });
   disposables.push(winMat, winGeo, frameGeo, frameMat);
   // curtains (hinged at the rail, sway in the draught) + a soft moonlight shaft falling into the room
   const curtainGeo = new THREE.PlaneGeometry(0.3, 1.08, 1, 4);
@@ -238,7 +238,7 @@ export function buildHouse(L: HouseLayout): HouseMeshes {
     for (let i = 0; i < pos.count; i++) pos.setZ(i, Math.sin(pos.getX(i) * 30) * 0.015);
     curtainGeo.computeVertexNormals();
   }
-  const curtainMats = [0xd9573f, 0x86a883, 0xf6cf7a, 0x8b9bd6, 0xe07a9a].map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.95, side: THREE.DoubleSide }));
+  const curtainMats = [0xd9573f, 0x86a883, 0xf6cf7a, 0x8b9bd6, 0xe07a9a].map((c) => new THREE.MeshLambertMaterial({ color: c, side: THREE.DoubleSide }));
   const shaftGeo = new THREE.BufferGeometry();
   shaftGeo.setAttribute("position", new THREE.Float32BufferAttribute([-0.34, 0.4, 0.06, 0.34, 0.4, 0.06, -0.55, -1.38, 2.1, 0.55, -1.38, 2.1], 3));
   shaftGeo.setAttribute("uv", new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 1, 1], 2));
@@ -276,7 +276,7 @@ export function buildHouse(L: HouseLayout): HouseMeshes {
   bladeGeo.translate(0.33, 0, 0);
   disposables.push(hubGeo, rodGeo, bladeGeo);
   L.fans.forEach((f, i) => {
-    const mat = new THREE.MeshStandardMaterial({ color: 0xe9e2d0, roughness: 0.8, transparent: true, opacity: 0.6, depthWrite: false });
+    const mat = new THREE.MeshLambertMaterial({ color: 0xe9e2d0, transparent: true, opacity: 0.6, depthWrite: false });
     disposables.push(mat);
     const g = new THREE.Group();
     g.position.set(f.x + 0.5, WALL_HEIGHT - 0.05, f.y + 0.5);
@@ -295,7 +295,7 @@ export function buildHouse(L: HouseLayout): HouseMeshes {
     group.add(g);
     fans.push({ blades, mat, x: f.x + 0.5, z: f.y + 0.5, speed: 5 + (i % 3) * 1.5 });
   });
-  const decorMat = new THREE.MeshStandardMaterial({ map: tex("decor-atlas.webp", false), transparent: true, alphaTest: 0.3, roughness: 0.9 });
+  const decorMat = new THREE.MeshLambertMaterial({ map: tex("decor-atlas.webp", false), transparent: true, alphaTest: 0.3 });
   disposables.push(decorMat);
   for (const d of L.decor) {
     const k = DECOR_INDEX[d.kind] ?? 0;

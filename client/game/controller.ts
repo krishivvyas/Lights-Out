@@ -5,12 +5,15 @@ import { Store } from "./store";
 import type { Transport } from "../net/transport";
 import type { HouseLayout } from "../../shared/housegen";
 import { buildGrid } from "../../shared/housegen";
-import { hasLineOfSight, type Grid } from "../../shared/grid";
+import { RULES } from "../../shared/rules";
+import { hasLineOfSight, wallsBetween, type Grid } from "../../shared/grid";
 import type { PropTuple, ServerMsg, View, ViewEvent } from "../../shared/types";
 import type { Mood, Quality } from "./lighting";
 import { buzz } from "./haptics";
+import { prefs } from "../profile/prefs";
 import { Predictor } from "./prediction";
 import { Mic } from "../voice/mic";
+import { VoiceMesh } from "../voice/proximity";
 import { SoundDirector } from "../audio/director";
 
 export interface ControllerHooks {
@@ -24,6 +27,8 @@ export class GameController {
   store = new Store();
   private sound = new SoundDirector();
   mic = new Mic((v) => this.transport.send({ t: "mic", v }));
+  /** online only: talking to the people in the room */
+  voice: VoiceMesh | null = null;
   private unsub: () => void;
   private raf = 0;
   private last = performance.now();
@@ -43,13 +48,17 @@ export class GameController {
 
   constructor(host: HTMLElement, public transport: Transport, quality: Quality | "auto", private hooks: ControllerHooks = {}) {
     this.scene = new GameScene(host, quality);
+    this.applyPrefs();
+    this.unprefs = prefs.subscribe(() => this.applyPrefs());
     this.scene.onStep = (id, x, y) => this.sound.step(x, y, id === this.view?.you.id);
     this.input = new Input(host, {
       onAction: () => this.action(),
       onSecondary: () => this.secondary(),
+      onTalk: (on) => this.voice?.hold(on),
       onEmote: (i) => this.transport.send({ t: "emote", e: i }),
     });
     transport.onConn = (connected) => this.store.set({ connected });
+    if (transport.kind === "online") this.voice = new VoiceMesh(this.mic, (m) => transport.send(m), () => this.store.set({ voiceRev: this.store.state.voiceRev + 1 }));
     this.unsub = transport.subscribe((m) => this.onMsg(m));
     window.addEventListener("resize", this.onResize);
     this.raf = requestAnimationFrame(this.loop);
@@ -60,6 +69,12 @@ export class GameController {
     // zero input on blur / hidden tab (no ghost walking)
     window.addEventListener("blur", this.zeroInput);
     document.addEventListener("visibilitychange", this.zeroInput);
+  }
+
+  private unprefs: () => void;
+  private applyPrefs() {
+    const p = prefs.get();
+    this.scene.applyPrefs(p.quality, p.calm, p.safeColors);
   }
 
   private zeroInput = () => {
@@ -73,6 +88,7 @@ export class GameController {
   private onMsg(m: ServerMsg) {
     switch (m.t) {
       case "welcome":
+        this.voice?.welcome(m.you, m.iceServers ?? []);
         this.store.set({ you: m.you, code: m.code, host: m.host, settings: m.settings });
         break;
       case "house":
@@ -87,6 +103,7 @@ export class GameController {
         }
         break;
       case "roster":
+        this.voice?.roster(m.roster, m.settings.voice, m.settings.isPublic);
         for (const r of m.roster) this.colors.set(r.id, r.color);
         this.store.set({ roster: m.roster, host: m.host, settings: m.settings, code: m.code, startsIn: m.startsIn ?? 0 });
         break;
@@ -98,6 +115,9 @@ export class GameController {
         break;
       case "match":
         this.store.set({ match: { awards: m.awards, final: m.final, matchId: m.matchId } });
+        break;
+      case "signal":
+        void this.voice?.onSignal(m.from, m.data);
         break;
       case "notice":
         this.notice(m.msg);
@@ -139,6 +159,7 @@ export class GameController {
       this.hooks.onEvent?.(ev, v);
     }
     this.sound.view(v);
+    this.voice?.onView(v);
     this.hooks.onView?.(v);
     this.store.set({ view: v, feed: feed.slice(-5) });
   }
@@ -233,6 +254,15 @@ export class GameController {
     return ang < 0.4 && hasLineOfSight(this.grid, me, { x, y });
   }
 
+  /** A torch without a shadow map would shine through walls: end its beam at the first wall instead. */
+  private torchReach(x: number, y: number, dir: number, range: number, mine: boolean): number {
+    if (!this.grid || (mine && this.scene.torchShadows)) return range;
+    for (let d = 0.4; d < range; d += 0.2) {
+      if (wallsBetween(this.grid, { x, y }, { x: x + Math.cos(dir) * d, y: y + Math.sin(dir) * d }, 1) > 0) return Math.max(1, d);
+    }
+    return range;
+  }
+
   private mood(v: View): Mood {
     if (v.phase === "lobby" || v.phase === "roundEnd" || v.phase === "matchEnd") return "bright";
     if (v.you.role === "ghost" || v.you.role === "spectator") return "ghost";
@@ -241,7 +271,7 @@ export class GameController {
   }
 
   private loop = (now: number) => {
-    const dt = Math.min(0.1, (now - this.last) / 1000);
+    const real = (now - this.last) / 1000, dt = Math.min(0.1, real);
     this.last = now;
     const v = this.view;
     // input
@@ -252,7 +282,7 @@ export class GameController {
     }
     if (v && this.layout) {
       const ents: EntityDraw[] = [];
-      const ahead = this.grid ? this.predictor.step(v, this.grid, mv.x, mv.y, dt, now / 1000) : null;
+      const ahead = this.grid ? this.predictor.step(v, this.grid, mv.x, mv.y, Math.min(0.4, real), now / 1000) : null;
       const walking = mv.x !== 0 || mv.y !== 0;
       for (let p of v.players) {
         if (p.dis) continue; // drawn as its prop
@@ -261,7 +291,7 @@ export class GameController {
           id: p.id, x: p.x, y: p.y, dir: p.dir, color: this.colors.get(p.id) ?? 0, role: p.role,
           moving: !!p.moving, caught: p.caught ?? 0, stun: p.stun ?? 0, talk: p.talk ?? 0,
           battery: p.id === v.you.id ? v.you.battery : 100,
-          range: p.role === "seeker" ? (p.id === v.you.id ? v.you.flashRange : 7) : undefined,
+          range: p.role === "seeker" ? this.torchReach(p.x, p.y, p.dir, p.id === v.you.id ? v.you.flashRange : RULES.flashlightRange, p.id === v.you.id) : undefined,
         });
       }
       this.scene.lighting.shadowOwner = v.you.role === "seeker" ? v.you.id : "";
@@ -285,6 +315,8 @@ export class GameController {
     document.removeEventListener("visibilitychange", this.zeroInput);
     clearTimeout(this.noticeTimer);
     this.transport.onConn = null;
+    this.unprefs();
+    this.voice?.dispose();
     this.mic.stop();
     this.unsub();
     this.input.dispose();

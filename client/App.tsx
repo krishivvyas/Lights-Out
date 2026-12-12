@@ -1,62 +1,56 @@
-import { useEffect, useState } from "react";
-import GameView, { practiceTransport } from "./ui/GameView";
-import { S } from "./ui/strings";
-import { ART } from "./ui/art";
+import { useCallback, useEffect, useState } from "react";
 import { audio } from "./audio/audio";
-import SoundButton from "./ui/SoundButton";
+import { NetTransport, quickJoin, randomCode, type RoomRequest } from "./net/online";
+import { getProfile, playerKey } from "./profile/profile";
+import { ROOM_CODE_RE } from "../shared/types";
+import GameView, { practiceTransport } from "./ui/GameView";
+import Home from "./ui/Home";
+import Tutorial, { tutorialTransport } from "./ui/Tutorial";
 
 audio.init();
 
-type Screen = { name: "home" } | { name: "practice"; seed?: number };
+type Screen = { name: "home" } | { name: "tutorial" } | { name: "practice"; seed?: number } | ({ name: "room" } & RoomRequest);
+
+function fromUrl(): Screen {
+  const path = location.pathname, seed = new URLSearchParams(location.search).get("seed");
+  if (path.startsWith("/practice")) return { name: "practice", seed: seed ? Number(seed) | 0 : undefined };
+  if (path.startsWith("/tutorial")) return { name: "tutorial" };
+  const code = /^\/r\/([a-z]{4})\/?$/i.exec(path)?.[1].toUpperCase();
+  return code && ROOM_CODE_RE.test(code) ? { name: "room", code } : { name: "home" };
+}
 
 export default function App() {
-  const [screen, setScreen] = useState<Screen>(() =>
-    location.pathname.startsWith("/practice") ? { name: "practice", seed: seedFromUrl() } : { name: "home" },
-  );
-  const go = (path: string, s: Screen) => { history.pushState(null, "", path); setScreen(s); };
+  const [screen, setScreen] = useState<Screen>(fromUrl);
+  const go = useCallback((s: Screen) => {
+    history.pushState(null, "", s.name === "home" ? "/" : s.name === "room" ? `/r/${s.code}` : "/" + s.name);
+    setScreen(s);
+  }, []);
+  // browser back / forward
+  useEffect(() => {
+    const on = () => setScreen(fromUrl());
+    window.addEventListener("popstate", on);
+    return () => window.removeEventListener("popstate", on);
+  }, []);
+  const home = () => go({ name: "home" }), practice = () => go({ name: "practice" });
 
   if (screen.name === "practice")
-    return <GameView makeTransport={practiceTransport({ name: "You", seed: screen.seed, bots: 5 })} onExit={() => go("/", { name: "home" })} />;
-
-  return <Home onPractice={() => go("/practice", { name: "practice" })} />;
-}
-
-/** Home: layered storybook key art (sky, torch beam, house) with a gentle pointer parallax. */
-function Home({ onPractice }: { onPractice: () => void }) {
-  const [p, setP] = useState({ x: 0, y: 0 });
-  useEffect(() => { audio.setMusic("home", 0.3); }, []);
-  const layer = (src: string, depth: number, extra = "") => (
-    <img
-      src={src}
-      alt=""
-      draggable={false}
-      className={`pointer-events-none absolute inset-[-3%] h-[106%] w-[106%] max-w-none object-cover ${extra}`}
-      style={{ transform: `translate(${p.x * depth}px, ${p.y * depth}px)` }}
+    return <GameView key="practice" makeTransport={practiceTransport({ name: getProfile().name, color: getProfile().color, seed: screen.seed, bots: 5 })} onExit={home} />;
+  if (screen.name === "tutorial")
+    return <GameView key="tutorial" makeTransport={tutorialTransport(getProfile().name, getProfile().color)} onExit={home} overlay={(ctl) => <Tutorial ctl={ctl} onHome={home} onPractice={practice} />} />;
+  if (screen.name === "room") {
+    const { code, create, pub } = screen;
+    return <GameView key={code} makeTransport={() => new NetTransport({ code, create, pub, ...getProfile(), key: playerKey() })} onExit={home} onPractice={practice} />;
+  }
+  return (
+    <Home
+      message=""
+      go={{
+        practice,
+        tutorial: () => go({ name: "tutorial" }),
+        create: () => go({ name: "room", code: randomCode(), create: true }),
+        join: (code) => go({ name: "room", code }),
+        quickJoin: async () => { const q = await quickJoin(); go({ name: "room", code: q.roomCode, create: q.create, pub: true }); },
+      }}
     />
   );
-  return (
-    <div
-      className="relative flex min-h-[100dvh] flex-col items-center justify-between overflow-hidden bg-[#232d66] p-6 text-center text-white"
-      onPointerMove={(e) => setP({ x: (e.clientX / innerWidth - 0.5) * -2, y: (e.clientY / innerHeight - 0.5) * -2 })}
-    >
-      {layer(ART.keySky, 6)}
-      {layer(ART.keyFront, 14)}
-      {layer(ART.keyBeam, 14, "beam-sway mix-blend-screen")}
-      <div className="absolute right-3 top-3 z-20"><SoundButton align="right" /></div>
-      <h1 className="relative z-10 mt-[4vh] w-[min(88vw,720px)]">
-        <img src={ART.logo} alt={`${S.title} — ${S.tagline}`} className="w-full drop-shadow-xl" draggable={false} />
-      </h1>
-      <div className="relative z-10 mb-[6vh] flex flex-col items-center gap-3">
-        <button className="menu-btn bg-amber-400 px-10 text-xl text-[#1b1630] shadow-xl" onClick={() => { audio.play("click"); onPractice(); }}>
-          {S.practice}
-        </button>
-        <footer className="rounded-full bg-[#141a33]/60 px-3 py-1 text-sm text-blue-100/80">{S.signature}</footer>
-      </div>
-    </div>
-  );
-}
-
-function seedFromUrl(): number | undefined {
-  const s = new URLSearchParams(location.search).get("seed");
-  return s ? Number(s) | 0 : undefined;
 }

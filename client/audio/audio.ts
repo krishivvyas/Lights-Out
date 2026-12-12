@@ -40,6 +40,7 @@ class GameAudio {
   init() {
     if (this.ready) return;
     this.ready = true;
+    if (import.meta.env.DEV) (window as unknown as { __audio: unknown }).__audio = this; // browser tests
     const unlock = () => this.unlock();
     for (const ev of ["pointerdown", "keydown", "touchend"]) window.addEventListener(ev, unlock, { passive: true });
     document.addEventListener("visibilitychange", () => {

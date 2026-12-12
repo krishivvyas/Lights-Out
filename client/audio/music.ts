@@ -23,6 +23,7 @@ export class Music {
   private mood: MusicMood = "silent";
   private intensity = 0;
   private step = 0;
+  private lastT = -1;
   private clock: number;
   private tp: ReturnType<typeof Tone.getTransport>;
 
@@ -54,6 +55,9 @@ export class Music {
     const strings = keep(new Tone.PolySynth(Tone.Synth, { oscillator: { type: "sawtooth" }, envelope: { attack: 0.04, decay: 0.1, sustain: 0.2, release: 0.1 }, volume: -32 }).connect(this.high));
 
     this.clock = this.tp.scheduleRepeat((t) => {
+      // Tone moves notes that are already late to "now", and synths refuse two notes at one instant: skip late steps
+      if (t <= ctx.currentTime + 0.005 || t <= this.lastT + 0.01) return;
+      this.lastT = t;
       const s = this.step++ % 64, bar = s >> 4, i = s % 16;
       if (this.mood === "home") {
         if (i === 0) keys.triggerAttackRelease(CHORDS[bar], "2n", t, 0.6);

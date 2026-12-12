@@ -23,11 +23,13 @@ export interface GameState {
   error: { msg: string; code: number } | null;
   /** false while reconnecting */
   connected: boolean;
+  /** bumps when voice connections or mutes change */
+  voiceRev: number;
 }
 
 export class Store {
   state: GameState = {
-    view: null, roster: [], host: "", code: "", settings: null, summary: null, match: null, feed: [], notice: "", adminMsg: "", fps: 0, ping: 0, you: "", startsIn: 0, error: null, connected: true,
+    view: null, roster: [], host: "", code: "", settings: null, summary: null, match: null, feed: [], notice: "", adminMsg: "", fps: 0, ping: 0, you: "", startsIn: 0, error: null, connected: true, voiceRev: 0,
   };
   private fns = new Set<() => void>();
   subscribe = (fn: () => void) => { this.fns.add(fn); return () => { this.fns.delete(fn); }; };

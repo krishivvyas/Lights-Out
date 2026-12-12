@@ -97,7 +97,7 @@ const BANK: Record<SfxName, (v: Voice) => void> = {
   emote: (v) => v.tone(0, 0.12, 480, 920, 0.16, "sine", 0.01),
   stepWood: (v) => { v.tone(0, 0.06, rnd(150, 190), 80, 0.2); v.noise(0, 0.04, 700, 300, 0.1, "lowpass"); },
   stepTile: (v) => v.noise(0, 0.05, rnd(1500, 2100), 1200, 0.3, "bandpass", 2),
-  stepRug: (v) => v.noise(0, 0.07, 280, 140, 0.5, "lowpass"),
+  stepRug: (v) => v.noise(0, 0.07, 280, 140, 0.9, "lowpass"),
 };
 export const SFX_NAMES = Object.keys(BANK) as SfxName[];
 

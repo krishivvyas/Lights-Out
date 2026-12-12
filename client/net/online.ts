@@ -39,7 +39,7 @@ export class NetTransport implements Transport {
   private fatal = "";
   private done = false;
 
-  constructor(private o: OnlineOptions) {
+  constructor(o: OnlineOptions) {
     this.ws = new PartySocket({ host: SERVER_HOST, party: "room", room: o.code, maxReconnectionDelay: 4000, minReconnectionDelay: 400, maxEnqueuedMessages: 0 });
     this.ws.addEventListener("open", () => {
       // after the first welcome the room must still exist: never re-create it on a reconnect
@@ -51,9 +51,15 @@ export class NetTransport implements Transport {
       if (e.code >= 4000 && e.code < 5000) this.fail(this.fatal || "Disconnected", e.code);
       else if (this.you) this.onConn?.(false);
     });
+    // leaving the page frees the seat at once, even if the browser keeps the page in its back/forward cache
+    window.addEventListener("pagehide", this.onHide);
+    window.addEventListener("pageshow", this.onShow);
     this.pinger = setInterval(() => this.raw({ t: "ping", ts: Math.round(performance.now()) }), 3000);
     this.giveUp = setTimeout(() => { if (!this.you) this.fail("The game server isn't answering right now", 0); }, UNREACHABLE);
   }
+
+  private onHide = () => this.ws.close(1000, "left");
+  private onShow = (e: PageTransitionEvent) => { if (e.persisted && !this.done) this.ws.reconnect(); };
 
   private receive(m: ServerMsg) {
     if (m.t === "welcome") { this.you = m.you; this.onConn?.(true); this.raw({ t: "ping", ts: Math.round(performance.now()) }); }
@@ -76,6 +82,8 @@ export class NetTransport implements Transport {
     this.done = true;
     clearInterval(this.pinger);
     clearTimeout(this.giveUp);
+    window.removeEventListener("pagehide", this.onHide);
+    window.removeEventListener("pageshow", this.onShow);
     this.ws.close();
   }
 }

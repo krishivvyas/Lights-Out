@@ -4,6 +4,8 @@ export interface InputCallbacks {
   onAction?: () => void;
   onSecondary?: () => void;
   onEmote?: (i: number) => void;
+  /** push-to-talk key */
+  onTalk?: (on: boolean) => void;
 }
 
 export class Input {
@@ -22,11 +24,12 @@ export class Input {
       if (e.repeat) return;
       this.keys.add(k);
       if (k === " ") this.cb.onAction?.();
+      if (k === "v") this.cb.onTalk?.(true);
       if (k === "e") this.cb.onSecondary?.();
       if (k >= "1" && k <= "4" && k.length === 1) this.cb.onEmote?.(Number(k) - 1);
     };
-    const onKeyUp = (e: KeyboardEvent) => this.keys.delete(e.key.toLowerCase());
-    const clear = () => { this.keys.clear(); this.endJoy(); };
+    const onKeyUp = (e: KeyboardEvent) => { const k = e.key.toLowerCase(); this.keys.delete(k); if (k === "v") this.cb.onTalk?.(false); };
+    const clear = () => { this.keys.clear(); this.cb.onTalk?.(false); this.endJoy(); };
     const onVis = () => { if (document.hidden) clear(); };
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("keyup", onKeyUp);

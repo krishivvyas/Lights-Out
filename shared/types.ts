@@ -168,6 +168,13 @@ export interface View {
   ripples: [number, number, number][];
   /** bot-only: fuzzed positions of voices the seeker could hear (equivalent to what a human hears) */
   voices?: [number, number, number][];
+  /**
+   * Voices this viewer hears: [player id, volume 0..1, walls between (9 = through the closet door), pan -1..1, talking 0|1].
+   * Seekers only get people who are making sound right now, so silence never gives away that somebody is near.
+   */
+  voice?: [string, number, number, number, number][];
+  /** who may hear this viewer ("*" = everyone, always used for seekers so no hider id is ever listed); the browser sends its microphone to nobody else */
+  voiceTo?: string[] | "*";
   events: ViewEvent[];
   /** seconds since last thunder flash (-1 if none) */
   thunder: number;

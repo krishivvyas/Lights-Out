@@ -26,7 +26,7 @@ console.log(rows.map((r) => `${r.n}:${r.peak}/${r.sec}s`).join("  "));
 const bad = rows.filter((r) => !(r.peak > 0.04) || r.peak > 1.1 || r.sec > 2.9);
 
 const meter = () => page.evaluate(async () => {
-  const { audio } = await import("/client/audio/audio.ts");
+  const audio = window.__audio;
   if (!audio.ctx) return { state: "none", mood: audio.want.mood, peak: 0 };
   const a = audio.ctx.createAnalyser();
   a.fftSize = 2048;
