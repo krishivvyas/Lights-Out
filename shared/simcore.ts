@@ -17,6 +17,9 @@ export interface SimResult {
   avgRoundSeconds: number;
   wrongPokes: number;
   boos: number;
+  teleports: number;
+  toys: number;
+  revives: number;
 }
 
 /** Inspect one seeker view for hidden-information leaks. */
@@ -50,13 +53,15 @@ export function checkSeekerView(e: Engine, seekerId: string, v: View): string[] 
     if (ev.a && e.players.get(ev.a)?.role === "hider" && ev.k !== "feed" && ev.k !== "emote") out.push(`event ${ev.k} reveals hider id`);
   }
   if (v.voices) out.push("voices sent to a non-bot view");
+  if (v.team) out.push("seeker was told the hiders' classes");
+  for (const t of v.toys) if (Math.min(...e.seekers().map((sk) => Math.hypot(t[0] - sk.x, t[1] - sk.y))) > RULES.flashlightRange + 1 && e.time - e.lastThunder > 0.4) out.push("toy seen too far away");
   if (v.you.nextDis || v.you.nextDisFrom) out.push("seeker got disguise hints");
   return out;
 }
 
 export function simulateMatch(seed: number, difficulty: Difficulty, opts: { players?: number; settings?: Partial<MatchSettings>; checkLeaks?: boolean } = {}): SimResult {
   const players = opts.players ?? 8;
-  const res: SimResult = { rounds: 0, seekerWins: 0, catches: 0, hidersTotal: 0, violations: [], leaks: [], avgRoundSeconds: 0, wrongPokes: 0, boos: 0 };
+  const res: SimResult = { rounds: 0, seekerWins: 0, catches: 0, hidersTotal: 0, violations: [], leaks: [], avgRoundSeconds: 0, wrongPokes: 0, boos: 0, teleports: 0, toys: 0, revives: 0 };
   let roundSeconds = 0;
   const e = new Engine(seed, { rounds: Math.min(8, players), botDifficulty: difficulty, ...opts.settings }, {
     botThink,
@@ -92,7 +97,12 @@ export function simulateMatch(seed: number, difficulty: Difficulty, opts: { play
         for (const l of checkSeekerView(e, s.id, v)) if (res.leaks.length < 20) res.leaks.push(l);
       }
     }
-    for (const ev of e.events) if (ev.k === "boo_thump" || ev.k === "boo_giggle" || ev.k === "boo_pan") res.boos++;
+    for (const ev of e.events) {
+      if (ev.k === "boo_thump" || ev.k === "boo_giggle" || ev.k === "boo_pan") res.boos++;
+      if (ev.k === "teleport" && ev.e === 1) res.teleports++;
+      if (ev.k === "revive") res.revives++;
+    }
+    res.toys += e.toys.filter((t) => t.t === e.time).length;
     e.flushEvents();
   }
   if (e.phase !== "matchEnd") res.violations.push("match did not end");

@@ -48,8 +48,8 @@ export function buildView(e: Engine, id: string, opts: ViewOpts = {}): View {
       visible = p.role !== "spectator";
       showDis = true;
     } else {
-      // living hider: sees seekers and hiders, not ghosts (unless being caught)
-      visible = p.role === "seeker" || p.role === "hider" || caughtAnim;
+      // living hider: sees seekers and hiders, not ghosts (unless being caught) — but a Saint who can still revive sees them
+      visible = p.role === "seeker" || p.role === "hider" || caughtAnim || (p.role === "ghost" && me.cls === "saint" && me.uses > 0 && me.role === "hider");
       showDis = true;
     }
     if (!visible) continue;
@@ -149,18 +149,27 @@ export function buildView(e: Engine, id: string, opts: ViewOpts = {}): View {
       caught: round2(me.caughtT),
       frozen,
       flashRange: e.flashRange(me),
+      cls: me.cls,
+      uses: me.uses,
+      powerCd: round2(me.powerCd),
     },
     players,
     props,
     batteries: e.batteries.filter((b) => b.alive).map((b) => [round2(b.x), round2(b.y)]),
     ripples,
     voices,
+    toys: e.toys.filter((t) => !seekerView || seekerCanSee(e, me, t.x, t.y)).map((t) => [t.x, t.y]),
+    beacons: e.beacons.map((b) => [round2(b.x), round2(b.y), round2(e.time - b.t)]),
+    // the team knows who can do what; seekers only find out when a power is used
+    team: me.role === "seeker" && !omniscientEnd(e) ? undefined : [...e.players.values()].filter((p) => p.cls !== "normal").map((p) => [p.id, p.cls, p.uses]),
     ...(opts.bot ? undefined : voiceMix(e, me)),
     events,
     thunder: e.time - e.lastThunder < 5 ? round2(e.time - e.lastThunder) : -1,
     houseVersion: e.houseVersion,
   };
 }
+
+const omniscientEnd = (e: Engine) => e.phase === "roundEnd" || e.phase === "matchEnd" || e.phase === "lobby";
 
 /** Events this viewer may receive this tick. */
 export function eventsFor(e: Engine, me: Player, seekerView = me.role === "seeker"): ViewEvent[] {

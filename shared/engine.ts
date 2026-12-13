@@ -10,7 +10,7 @@ import { mulberry32, pick, shuffle, type Rng } from "./rng";
 import { PROP_BY_ID, ROOM_NAMES, fitsRoom } from "./props";
 import {
   DEFAULT_SETTINGS, MODIFIERS, MODIFIER_NAMES,
-  type Award, type GameInput, type MatchSettings, type Modifier, type Phase, type Role, type RoundSummary, type SoundKind,
+  type Award, type GameInput, type HiderClass, type MatchSettings, type Modifier, type Phase, type Role, type RoundSummary, type SoundKind,
 } from "./types";
 
 export interface MatchStats {
@@ -75,6 +75,10 @@ export interface Player {
   emoteCd: number;
   score: number;
   seekCount: number;
+  /** dealt per match; its power only works while hiding */
+  cls: HiderClass;
+  uses: number;
+  powerCd: number;
   stats: MatchStats;
   /** opaque per-bot brain state (bots.ts) */
   brain: unknown;
@@ -83,6 +87,8 @@ export interface Player {
 export interface RealProp { id: string; kind: string; x: number; y: number; rot: number }
 export interface Noise { x: number; y: number; t: number; src: string; fake: boolean }
 export interface Battery { x: number; y: number; alive: boolean }
+/** a Taunter's squeaky toy: lands, squeaks a few times, then lies quiet until it's tidied away */
+export interface Toy { id: string; owner: string; x: number; y: number; t: number; squeaks: number; fooled: boolean }
 
 /** Event before per-viewer filtering. */
 export interface EngineEvent {
@@ -134,6 +140,8 @@ export class Engine {
   time = 0;
   tick = 0;
   seekElapsed = 0;
+  /** this round's seeking time (shorter with more seekers) */
+  seekLength = 150;
   private survivalTicks = 0;
   private last30Sent = false;
   private roundWrongPokes = new Map<string, number>();
@@ -145,6 +153,8 @@ export class Engine {
   props: RealProp[] = [];
   batteries: Battery[] = [];
   noises: Noise[] = [];
+  toys: Toy[] = [];
+  beacons: { x: number; y: number; t: number }[] = [];
   boos: { ghost: string; x: number; y: number; t: number; credited: boolean }[] = [];
   events: EngineEvent[] = [];
   thunderNext = 0;
@@ -179,7 +189,7 @@ export class Engine {
       x: spawn.x, y: spawn.y, dir: 0, mx: 0, my: 0, moving: false,
       dis: null, propId: "", propRot: 0, disSince: 0, undisT: 0, transformCd: 0, hopCd: 0, hopT: 0, hopTo: null,
       battery: RULES.batterySeconds, listenCd: 0, listenT: 0, lastListenAt: -99, stunT: 0, pokeCd: 0, booLeft: RULES.booPerRound, caughtT: 0, noiseLvl: 0, settleTo: null, lastScrape: -99,
-      mic: 0, heard: false, lastTalkNoise: -9, voiceAt: -9, emoteCd: 0, score: 0, seekCount: 0, stats: emptyStats(), brain: null,
+      mic: 0, heard: false, lastTalkNoise: -9, voiceAt: -9, emoteCd: 0, score: 0, seekCount: 0, cls: "normal", uses: 0, powerCd: 0, stats: emptyStats(), brain: null,
     };
     // late joiners don't get a free pass on seeking
     if (this.players.size) p.seekCount = Math.min(...[...this.players.values()].map((q) => q.seekCount));
@@ -233,7 +243,16 @@ export class Engine {
       p.seekCount = 0;
       p.stats = emptyStats();
     }
+    this.dealClasses();
     this.beginRound();
+  }
+
+  /** One Teleporter and one Taunter every match, a Saint about half the time; everyone else hides the plain way. */
+  private dealClasses() {
+    const order = shuffle(this.rng, [...this.players.values()]);
+    const deal: HiderClass[] = ["teleporter", "taunter"];
+    if (this.rng() < RULES.saintChance) deal.push("saint");
+    order.forEach((p, i) => { p.cls = deal[i] ?? "normal"; p.uses = usesOf(p.cls); p.powerCd = 0; });
   }
 
   /** Back to the lobby (Play Again keeps the room and bots). */
@@ -269,7 +288,9 @@ export class Engine {
 
   private chooseSeekers(): Player[] {
     const all = [...this.players.values()];
-    const n = this.modifier === "twoSeekers" ? 2 : 1;
+    // the lobby setting (1..3), the Two Seekers twist, and always at least two people left to hide
+    const want = Math.max(this.settings.seekers || 1, this.modifier === "twoSeekers" ? 2 : 1);
+    const n = Math.max(1, Math.min(RULES.maxSeekers, want, all.length - 2));
     // least-seeked first; ties broken by a per-match shuffled order (fair, but not always the host)
     const sorted = all.slice().sort((a, b) => a.seekCount - b.seekCount || this.tieOrder(a) - this.tieOrder(b));
     const out: Player[] = [];
@@ -296,7 +317,7 @@ export class Engine {
     this.modifier = "none";
     if (this.forcedModifier) this.modifier = this.forcedModifier;
     else if (this.settings.modifiers && this.round > 1 && this.rng() < 0.6) {
-      const options = MODIFIERS.filter((m) => m !== "twoSeekers" || all.length >= 6);
+      const options = MODIFIERS.filter((m) => m !== "twoSeekers" || (all.length >= 6 && (this.settings.seekers || 1) < 2));
       this.modifier = pick(this.rng, options);
     }
     if (this.modifier === "twoSeekers" && all.length < 6) this.modifier = "none";
@@ -322,9 +343,11 @@ export class Engine {
       p.dis = null; p.undisT = 0; p.transformCd = 0; p.hopCd = 0; p.hopT = 0; p.hopTo = null; p.noiseLvl = 0; p.settleTo = null;
       p.battery = this.modifier === "deadBatteries" ? RULES.batterySeconds / 2 : RULES.batterySeconds;
       p.listenCd = 0; p.listenT = 0; p.lastListenAt = -99; p.stunT = 0; p.pokeCd = 0; p.booLeft = RULES.booPerRound; p.caughtT = 0;
-      p.heard = false; p.brain = null;
+      p.heard = false; p.brain = null; p.powerCd = 0;
     }
     this.noises = [];
+    this.toys = [];
+    this.beacons = [];
     this.boos = [];
     this.catches = [];
     this.roundWrongPokes.clear();
@@ -432,6 +455,9 @@ export class Engine {
         if (p.role === "hider") this.hop(p);
         else if (p.role === "seeker") this.listen(p);
         else if (p.role === "ghost") this.boo(p);
+        break;
+      case "power":
+        this.power(p, m.x, m.y);
         break;
       case "emote":
         if (p.emoteCd > 0 || p.role === "spectator") return;
@@ -597,6 +623,7 @@ export class Engine {
       const t = h.dis ? h.hopTo ?? h : h;
       consider(t.x, t.y, h, null);
     }
+    for (const t of this.toys) consider(t.x, t.y, null, null);
     return best;
   }
 
@@ -606,7 +633,13 @@ export class Engine {
     const b = this.pokeTarget(s);
     if (!b) { this.emit({ k: "whiff", x: s.x, y: s.y, range: 3, a: s.id, pub: true }); return; }
     if (b.hider) { this.catchHider(b.hider, s); return; }
-    const prop = b.prop!;
+    if (!b.prop) {
+      // a squeaky toy: it pops, no harm done
+      const toy = this.toys.reduce<Toy | null>((a, t) => (!a || Math.hypot(t.x - s.x, t.y - s.y) < Math.hypot(a.x - s.x, a.y - s.y) ? t : a), null);
+      if (toy) { this.toys = this.toys.filter((t) => t !== toy); this.emit({ k: "whiff", x: toy.x, y: toy.y, range: 3, a: s.id, pub: true }); }
+      return;
+    }
+    const prop = b.prop;
     s.stunT = RULES.wrongPokeStun;
     s.mx = s.my = 0;
     s.stats.wrongPokes++;
@@ -622,9 +655,17 @@ export class Engine {
       if (g) { g.score += RULES.scoreBooFake; g.stats.booHits++; }
       break;
     }
+    // the Taunter fooled them too
+    for (const t of this.toys) {
+      if (t.fooled || Math.hypot(t.x - (prop.x + 0.5), t.y - (prop.y + 0.5)) > 3.5) continue;
+      t.fooled = true;
+      const o = this.players.get(t.owner);
+      if (o) o.score += RULES.scoreToyFool;
+      break;
+    }
   }
 
-  private catchHider(h: Player, s: Player) {
+  catchHider(h: Player, s: Player) {
     const t = this.seekElapsed;
     this.closeDisguiseStat(h);
     const prop = h.dis;
@@ -646,6 +687,8 @@ export class Engine {
     this.emit({ k: "catch", x: h.x, y: h.y, a: s.id, pub: true });
     this.emit({ k: "feed", text: `🔦 ${s.name} found ${what}!`, a: h.id, pub: true });
     this.emit({ k: "caughtYou", only: h.id });
+    const saint = [...this.players.values()].find((q) => q.cls === "saint" && q.role === "hider" && q.uses > 0);
+    if (saint) this.emit({ k: "feed", text: `😇 ${saint.name} is the Saint: float over to them and they can bring you back!`, only: h.id });
   }
 
   private closeDisguiseStat(h: Player) {
@@ -669,6 +712,97 @@ export class Engine {
     this.boos.push({ ghost: g.id, x: g.x, y: g.y, t: this.time, credited: false });
     const kind = pick(this.rng, ["boo_thump", "boo_giggle", "boo_pan"] as const);
     this.emit({ k: kind, x: g.x, y: g.y, range: 9 });
+  }
+
+  // ---------------------------------------------------------------- class powers
+
+  private power(p: Player, x?: number, y?: number) {
+    if (p.role !== "hider" || this.phase !== "seek" || !this.canAct(p) || p.uses <= 0 || p.powerCd > 0 || p.hopT > 0 || p.undisT > 0) return;
+    let ok = false;
+    if (p.cls === "teleporter") ok = x !== undefined && y !== undefined && this.teleport(p, x, y);
+    else if (p.cls === "taunter") ok = this.throwToy(p);
+    else if (p.cls === "saint") ok = this.revive(p);
+    if (!ok) { this.emit({ k: "denied", only: p.id }); return; }
+    p.uses--;
+    p.powerCd = RULES.powerCooldown;
+  }
+
+  /** A walkable spot inside the house near (x, y), or null. */
+  teleportSpot(x: number, y: number): Vec | null {
+    const r = this.bodyRadius();
+    const tx0 = Math.floor(x), ty0 = Math.floor(y);
+    let best: Vec | null = null, bd = Infinity;
+    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+      const tx = tx0 + dx, ty = ty0 + dy;
+      const c = { x: tx + 0.5, y: ty + 0.5 };
+      const d = Math.hypot(c.x - x, c.y - y);
+      if (d >= bd || !this.roomAt(c.x, c.y) || bodyOverlapsSolid(this.grid, c, r)) continue;
+      if (this.layout.closet.x === tx && this.layout.closet.y === ty) continue;
+      bd = d; best = c;
+    }
+    return best;
+  }
+
+  /** Once a match: vanish and land anywhere in the house — but a light shows the seekers where. */
+  private teleport(p: Player, x: number, y: number): boolean {
+    const to = this.teleportSpot(x, y);
+    if (!to) return false;
+    if (p.dis) { this.closeDisguiseStat(p); p.dis = null; p.settleTo = null; }
+    this.emit({ k: "teleport", x: p.x, y: p.y, range: RULES.poofHearRange, a: p.id });
+    p.x = to.x; p.y = to.y;
+    p.mx = p.my = 0;
+    p.transformCd = RULES.transformCooldown;
+    this.beacons.push({ x: to.x, y: to.y, t: this.time });
+    this.noise(to.x, to.y, p.id, false);
+    this.emit({ k: "teleport", x: to.x, y: to.y, a: p.id, e: 1 }); // e: 1 = the landing
+    this.emit({ k: "feed", text: "✨ Someone teleported! Their landing spot is lit up.", pub: true });
+    return true;
+  }
+
+  /** Throw a squeaky toy a few steps ahead; it squeaks to lure the seekers away. */
+  private throwToy(p: Player): boolean {
+    const r = 0.2;
+    let land: Vec = { x: p.x, y: p.y };
+    for (let d = 0.25; d <= RULES.toyThrow; d += 0.25) {
+      const c = { x: p.x + Math.cos(p.dir) * d, y: p.y + Math.sin(p.dir) * d };
+      if (bodyOverlapsSolid(this.grid, c, r) || wallsBetween(this.grid, p, c, 1) > 0) break;
+      land = c;
+    }
+    this.toys.push({ id: this.newId(), owner: p.id, x: round2(land.x), y: round2(land.y), t: this.time, squeaks: 0, fooled: false });
+    return true;
+  }
+
+  /** Bring one nearby ghost back into the game as a hider. */
+  private revive(s: Player): boolean {
+    let g: Player | null = null, bd: number = RULES.reviveRange;
+    for (const q of this.players.values()) {
+      if (q.role !== "ghost" || q.caughtT > 0) continue;
+      const d = Math.hypot(q.x - s.x, q.y - s.y);
+      if (d <= bd) { bd = d; g = q; }
+    }
+    if (!g) return false;
+    const spot = this.teleportSpot(s.x, s.y) ?? { x: s.x, y: s.y };
+    g.role = "hider";
+    g.x = spot.x; g.y = spot.y;
+    g.dis = null; g.undisT = 0; g.caughtT = 0; g.mx = g.my = 0; g.brain = null;
+    g.transformCd = 0; g.hopCd = 0; g.noiseLvl = 0; g.settleTo = null;
+    s.score += RULES.scoreRevive;
+    this.noise(g.x, g.y, g.id, false);
+    this.emit({ k: "revive", x: g.x, y: g.y, range: 7, a: s.id });
+    this.emit({ k: "feed", text: `😇 ${g.name} is back in the game!`, pub: true });
+    return true;
+  }
+
+  private stepToys() {
+    for (const t of this.toys) {
+      const age = this.time - t.t;
+      while (t.squeaks < RULES.toySqueaks.length && age >= RULES.toySqueaks[t.squeaks]) {
+        t.squeaks++;
+        this.noise(t.x, t.y, t.owner, true);
+        this.emit({ k: "toy", x: t.x, y: t.y, range: RULES.toyHearRange });
+      }
+    }
+    this.toys = this.toys.filter((t) => this.time - t.t < RULES.toyLife);
   }
 
   noise(x: number, y: number, src: string, fake: boolean) {
@@ -800,6 +934,7 @@ export class Engine {
       p.hopCd = Math.max(0, p.hopCd - dt);
       p.pokeCd = Math.max(0, p.pokeCd - dt);
       p.emoteCd = Math.max(0, p.emoteCd - dt);
+      p.powerCd = Math.max(0, p.powerCd - dt);
       if (this.phase === "seek") p.listenCd = Math.max(0, p.listenCd - dt);
       p.listenT = Math.max(0, p.listenT - dt);
       if (p.stunT > 0) p.stunT = Math.max(0, p.stunT - dt);
@@ -844,7 +979,8 @@ export class Engine {
       if (p.moving && p.role === "hider" && this.phase === "seek") this.bumpNoise(p, RULES.noiseWalk);
     }
 
-    if (this.phase === "seek") this.stepSeek(dt);
+    if (this.phase === "seek") { this.stepSeek(dt); this.stepToys(); }
+    this.beacons = this.beacons.filter((b) => this.time - b.t < RULES.beaconTime);
     this.stepVoices(dt);
     this.noises = this.noises.filter((n) => this.time - n.t <= 5);
     this.checkRoundOver();
@@ -943,7 +1079,10 @@ export class Engine {
         this.setPhase("hide", this.settings.hideTime);
         break;
       case "hide":
-        this.setPhase("seek", this.settings.seekTime);
+        // extra seekers picked in the lobby search for less time (the Two Seekers twist keeps the full time, as before)
+        const extra = Math.min(this.settings.seekers || 1, this.seekers().length);
+        this.seekLength = Math.round(this.settings.seekTime * (RULES.seekTimeScale[extra - 1] ?? 0.3));
+        this.setPhase("seek", this.seekLength);
         this.emit({ k: "seekStart" });
         break;
       case "seek":
@@ -958,6 +1097,12 @@ export class Engine {
     }
   }
 }
+
+export function usesOf(c: HiderClass): number {
+  return c === "teleporter" ? RULES.teleportUses : c === "taunter" ? RULES.toyUses : c === "saint" ? RULES.reviveUses : 0;
+}
+
+const round2 = (v: number) => Math.round(v * 100) / 100;
 
 function emptyStats(): MatchStats {
   return {

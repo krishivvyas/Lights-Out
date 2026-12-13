@@ -82,7 +82,7 @@ export class LocalTransport implements Transport {
   send(m: ClientMsg) {
     const e = this.engine;
     switch (m.t) {
-      case "move": case "action": case "secondary": case "emote": case "mic":
+      case "move": case "action": case "secondary": case "power": case "emote": case "mic":
         e.input(this.you, m);
         break;
       case "start":

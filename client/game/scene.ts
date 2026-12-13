@@ -43,7 +43,7 @@ export interface PropDraw {
 }
 
 /** A visual event the scene reacts to (world units; the controller has already filtered what this viewer may see). */
-export type FxKind = "poof" | "unpoof" | "hop" | "catch" | "bonk" | "whiff" | "pickup" | "boo" | "scrape";
+export type FxKind = "poof" | "unpoof" | "hop" | "catch" | "bonk" | "whiff" | "pickup" | "boo" | "scrape" | "teleport" | "toy" | "revive";
 
 interface PropObj {
   obj: THREE.Object3D; inner: THREE.Object3D; kind: string; x: number; y: number;
@@ -86,6 +86,15 @@ export class GameScene {
   private batteryMesh: THREE.InstancedMesh;
   private batteryCount = 0;
   private batteryPos: [number, number][] = [];
+  // class powers: thrown toys (painted duck stickers), the Teleporter's landing light, the Saint's halo
+  private toyMesh: THREE.InstancedMesh;
+  private toyList: [number, number][] = [];
+  private beaconGroup = new THREE.Group();
+  private beaconGeo = new THREE.CylinderGeometry(0.42, 0.6, 7, 20, 1, true);
+  private beaconList: [number, number, number][] = [];
+  private haloGeo = new THREE.TorusGeometry(0.3, 0.06, 8, 28);
+  private haloMat = new THREE.MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0.95, depthWrite: false, depthTest: false });
+  private halos = new Map<string, THREE.Mesh>();
   private rippleGroup = new THREE.Group();
   private rippleGeo = new THREE.RingGeometry(0.35, 0.5, 32);
   private rippleMat = new THREE.MeshBasicMaterial({ color: 0x8fd8ff, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false });
@@ -124,7 +133,13 @@ export class GameScene {
     this.batteryMesh = new THREE.InstancedMesh(bGeo, new THREE.MeshBasicMaterial({ map: spriteTexture("icon-battery.webp"), alphaTest: 0.5, side: THREE.DoubleSide }), 32);
     this.batteryMesh.frustumCulled = false;
     this.batteryMesh.count = 0;
-    this.scene.add(this.batteryMesh, this.rippleGroup);
+    const tGeo = new THREE.PlaneGeometry(0.46, 0.46 * STRETCH);
+    tGeo.translate(0, 0.25 * STRETCH, 0);
+    this.toyMesh = new THREE.InstancedMesh(tGeo, new THREE.MeshBasicMaterial({ map: spriteTexture("icon-toy.webp"), alphaTest: 0.5, side: THREE.DoubleSide }), 16);
+    this.toyMesh.frustumCulled = false;
+    this.toyMesh.count = 0;
+    this.beaconGeo.translate(0, 3.5, 0);
+    this.scene.add(this.batteryMesh, this.rippleGroup, this.toyMesh, this.beaconGroup);
 
     cv.addEventListener("webglcontextlost", (e) => { e.preventDefault(); this.lighting.setQuality("low"); });
     this.reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
@@ -206,6 +221,9 @@ export class GameScene {
       case "boo": this.fx.word("boo", x, z); break;
       case "scrape": this.fx.footDust(x - 0.12, z + 0.1); this.fx.footDust(x + 0.12, z + 0.1); break;
       case "hop": break; // drawn by the prop's own hop arc
+      case "teleport": this.fx.poof(x, z, 1.2, "stars"); this.fx.sparkles(x, 0.6, z, new THREE.Color(0xd9ccff), 18); if (mine) this.addShake(0.15); break;
+      case "toy": this.fx.float("note", x, 0.7, z); this.fx.sparkles(x, 0.3, z, new THREE.Color(0xffd166), 4); break;
+      case "revive": this.fx.sparkles(x, 0.8, z, new THREE.Color(0xffd166), 24); this.fx.poof(x, z, 1, "stars"); this.lighting.flash(0.35); break;
     }
   }
 
@@ -376,6 +394,24 @@ export class GameScene {
     this.batteryCount = Math.min(32, list.length);
   }
 
+  setToys(list: [number, number][]) { this.toyList = list; }
+
+  setBeacons(list: [number, number, number][]) {
+    this.beaconList = list;
+    while (this.beaconGroup.children.length < list.length) {
+      const m = new THREE.Mesh(this.beaconGeo, new THREE.MeshBasicMaterial({ color: 0xc9b6ff, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+      this.beaconGroup.add(m);
+    }
+  }
+
+  /** gold rings over these kids (the Saint, for teammates and ghosts) */
+  setHalos(ids: string[]) {
+    for (const [id, h] of this.halos) if (!ids.includes(id)) { this.scene.remove(h); this.halos.delete(id); }
+    for (const id of ids) {
+      if (!this.halos.has(id)) { const h = new THREE.Mesh(this.haloGeo, this.haloMat); h.rotation.x = -Math.PI / 2 + 0.35; h.renderOrder = 9; this.scene.add(h); this.halos.set(id, h); }
+    }
+  }
+
   setRipples(list: [number, number, number][]) {
     while (this.rippleGroup.children.length < list.length) {
       const m = new THREE.Mesh(this.rippleGeo, this.rippleMat.clone());
@@ -427,6 +463,30 @@ export class GameScene {
     }
     this.batteryMesh.count = this.batteryCount;
     this.batteryMesh.instanceMatrix.needsUpdate = true;
+
+    // toys wobble where they landed; beacons fade over their few seconds; halos bob over the Saint
+    const nt = Math.min(16, this.toyList.length);
+    for (let i = 0; i < nt; i++) {
+      const [tx, ty] = this.toyList[i];
+      m.makeRotationZ(this._reduceMotion ? 0 : Math.sin(this.time * 9 + i) * 0.12).setPosition(tx, 0.02, ty);
+      this.toyMesh.setMatrixAt(i, m);
+    }
+    this.toyMesh.count = nt;
+    this.toyMesh.instanceMatrix.needsUpdate = true;
+    this.beaconGroup.children.forEach((c, i) => {
+      const b = this.beaconList[i];
+      c.visible = !!b;
+      if (!b) return;
+      c.position.set(b[0], 0, b[1]);
+      const k = Math.max(0, 1 - b[2] / RULES.beaconTime);
+      ((c as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = 0.55 * k * (0.8 + 0.2 * Math.sin(this.time * 8));
+      c.scale.set(0.8 + 0.4 * k, 1, 0.8 + 0.4 * k);
+    });
+    for (const [id, h] of this.halos) {
+      const p = this.entities.get(id)?.root.position;
+      h.visible = !!p;
+      if (p) h.position.set(p.x, 1.3 * STRETCH + 0.75 + Math.sin(this.time * 3) * 0.06, p.z); // above the head and hat
+    }
 
     // camera: follow + look-ahead + shake + catch punch-in
     if (!this.camInit) { this.camTarget.set(fx, 0, fy); this.camInit = true; }

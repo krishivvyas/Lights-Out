@@ -10,6 +10,7 @@ import { RULES } from "../../shared/rules";
 const RANGE: Partial<Record<ViewEvent["k"], number>> = {
   poof: RULES.poofHearRange, unpoof: RULES.poofHearRange, hop: RULES.hopHearRange, scrape: RULES.scrapeHearRange,
   bonk: 6, whiff: 3, pickup: 4, giggle: RULES.voiceRange, boo_thump: 9, boo_giggle: 9, boo_pan: 9,
+  toy: RULES.toyHearRange, revive: 7, teleport: 60,
 };
 const GLOBAL = new Set<ViewEvent["k"]>(["listen", "thunder", "last30", "seekStart", "denied", "caughtYou", "roundStart"]);
 const HARD_FLOOR = new Set(["kitchen", "bathroom", "balcony"]);

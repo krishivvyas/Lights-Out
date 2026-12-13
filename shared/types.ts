@@ -7,6 +7,8 @@ export type Role = "hider" | "seeker" | "ghost" | "spectator";
 export type Phase = "lobby" | "reveal" | "hide" | "seek" | "roundEnd" | "matchEnd";
 export type Modifier = "none" | "thunderstorm" | "tiny" | "twoSeekers" | "decoyParty" | "deadBatteries" | "whisperNight";
 export type VoiceMode = "proximity" | "ptt" | "off";
+/** Dealt at the start of each match: one Teleporter, one Taunter, sometimes a Saint, everyone else plain. */
+export type HiderClass = "normal" | "teleporter" | "taunter" | "saint";
 
 export const MODIFIERS: Exclude<Modifier, "none">[] = ["thunderstorm", "tiny", "twoSeekers", "decoyParty", "deadBatteries", "whisperNight"];
 export const MODIFIER_NAMES: Record<Modifier, string> = {
@@ -28,6 +30,8 @@ export interface MatchSettings {
   modifiers: boolean;
   isPublic: boolean;
   voice: VoiceMode;
+  /** seekers per round, 1..3 (always leaves at least two hiders) */
+  seekers: number;
 }
 
 export const DEFAULT_SETTINGS: MatchSettings = {
@@ -38,6 +42,7 @@ export const DEFAULT_SETTINGS: MatchSettings = {
   modifiers: true,
   isPublic: false,
   voice: "proximity",
+  seekers: 1,
 };
 
 export const EMOTES = ["😂", "🤫", "👀", "👻", "👍", "😠", "😴", "🥳"] as const;
@@ -47,12 +52,15 @@ export type GameInput =
   | { t: "move"; x: number; y: number }
   | { t: "action" }
   | { t: "secondary" }
+  /** class power; the Teleporter also sends where to (tile coordinates) */
+  | { t: "power"; x?: number; y?: number }
   | { t: "emote"; e: number }
   | { t: "mic"; v: number };
 
 export type SoundKind =
   | "poof" | "unpoof" | "hop" | "bonk" | "whiff" | "catch" | "giggle" | "pickup" | "listen" | "thunder"
-  | "boo_thump" | "boo_giggle" | "boo_pan" | "last30" | "roundStart" | "seekStart" | "denied" | "scrape";
+  | "boo_thump" | "boo_giggle" | "boo_pan" | "last30" | "roundStart" | "seekStart" | "denied" | "scrape"
+  | "teleport" | "toy" | "revive";
 
 /** Positional sound / feedback event as delivered to one viewer. */
 export interface ViewEvent {
@@ -135,6 +143,10 @@ export interface YouView {
   caught: number;
   frozen: boolean;
   flashRange: number;
+  /** your class this match, uses left, and seconds until the power is ready again */
+  cls: HiderClass;
+  uses: number;
+  powerCd: number;
 }
 
 export interface RoundSummary {
@@ -181,6 +193,12 @@ export interface View {
   /** seconds since last thunder flash (-1 if none) */
   thunder: number;
   houseVersion: number;
+  /** thrown toys you can perceive: [x, y] */
+  toys: [number, number][];
+  /** where a Teleporter landed, shown to everybody for a few seconds: [x, y, age] */
+  beacons: [number, number, number][];
+  /** classes of your team (hiders and ghosts only; seekers never learn who is who): [player id, class, uses left] */
+  team?: [string, HiderClass, number][];
 }
 
 /** same shape as the browser's RTCIceServer (shared/ has no DOM types) */
@@ -270,7 +288,13 @@ export function parseClientMsg(raw: string): ClientMsg | null {
       if (s.modifiers !== undefined) { if (typeof s.modifiers !== "boolean") return null; out.modifiers = s.modifiers; }
       if (s.isPublic !== undefined) { if (typeof s.isPublic !== "boolean") return null; out.isPublic = s.isPublic; }
       if (s.voice !== undefined) { if (!["proximity", "ptt", "off"].includes(s.voice as string)) return null; out.voice = s.voice as VoiceMode; }
+      if (s.seekers !== undefined) { if (!num(s.seekers, 1, 3) || !Number.isInteger(s.seekers)) return null; out.seekers = s.seekers; }
       return { t: "settings", s: out };
+    }
+    case "power": {
+      if (o.x === undefined && o.y === undefined) return { t: "power" };
+      if (!num(o.x, 0, 200) || !num(o.y, 0, 200)) return null;
+      return { t: "power", x: Math.round(o.x * 100) / 100, y: Math.round(o.y * 100) / 100 };
     }
     case "look":
       return typeof o.look === "string" ? { t: "look", look: cleanLook(o.look) } : null;

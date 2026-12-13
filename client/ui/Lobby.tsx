@@ -59,6 +59,7 @@ export default function Lobby({ ctl, st, onHome }: { ctl: GameController; st: Ga
 
         {s && (
           <fieldset className="lobby-settings" disabled={!isHost}>
+            <Choice label={S.set.seekers} value={s.seekers ?? 1} options={[[1, "1"], [2, "2"], [3, "3"]]} onPick={(seekers) => set({ seekers })} />
             <Choice label={S.set.rounds} value={s.rounds} options={[[0, S.set.auto], [3, "3"], [5, "5"], [8, "8"]]} onPick={(rounds) => set({ rounds })} />
             <Choice label={S.set.hide} value={s.hideTime} options={[[15, "15 s"], [20, "20 s"], [30, "30 s"]]} onPick={(hideTime) => set({ hideTime })} />
             <Choice label={S.set.seek} value={s.seekTime} options={[[120, "2:00"], [150, "2:30"], [180, "3:00"]]} onPick={(seekTime) => set({ seekTime })} />

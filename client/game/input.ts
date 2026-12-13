@@ -3,6 +3,8 @@
 export interface InputCallbacks {
   onAction?: () => void;
   onSecondary?: () => void;
+  /** class power (Q) */
+  onPower?: () => void;
   onEmote?: (i: number) => void;
   /** push-to-talk key */
   onTalk?: (on: boolean) => void;
@@ -26,6 +28,7 @@ export class Input {
       if (k === " ") this.cb.onAction?.();
       if (k === "v") this.cb.onTalk?.(true);
       if (k === "e") this.cb.onSecondary?.();
+      if (k === "q") this.cb.onPower?.();
       if (k >= "1" && k <= "4" && k.length === 1) this.cb.onEmote?.(Number(k) - 1);
     };
     const onKeyUp = (e: KeyboardEvent) => { const k = e.key.toLowerCase(); this.keys.delete(k); if (k === "v") this.cb.onTalk?.(false); };

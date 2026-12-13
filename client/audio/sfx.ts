@@ -2,7 +2,7 @@
 export type SfxName =
   | "poof" | "unpoof" | "hop" | "scrape" | "bonk" | "whiff" | "catch" | "caughtYou" | "giggle" | "pickup" | "listen" | "thunder"
   | "boo_thump" | "boo_giggle" | "boo_pan" | "last30" | "roundStart" | "seekStart" | "denied" | "win" | "levelUp" | "lose" | "fanfare"
-  | "tick" | "batteryLow" | "woo" | "click" | "confetti" | "emote" | "stepWood" | "stepTile" | "stepRug";
+  | "tick" | "batteryLow" | "woo" | "click" | "confetti" | "emote" | "stepWood" | "stepTile" | "stepRug" | "teleport" | "toy" | "revive";
 
 type Ctx = BaseAudioContext;
 const noiseBufs = new WeakMap<Ctx, AudioBuffer>();
@@ -99,6 +99,9 @@ const BANK: Record<SfxName, (v: Voice) => void> = {
   stepWood: (v) => { v.tone(0, 0.06, rnd(150, 190), 80, 0.2); v.noise(0, 0.04, 700, 300, 0.1, "lowpass"); },
   stepTile: (v) => v.noise(0, 0.05, rnd(1500, 2100), 1200, 0.3, "bandpass", 2),
   stepRug: (v) => v.noise(0, 0.07, 280, 140, 0.9, "lowpass"),
+  teleport: (v) => { v.tone(0, 0.5, 300, 1800, 0.16, "sine", 0.02); v.tone(0.05, 0.45, 450, 2400, 0.08, "triangle"); v.noise(0, 0.5, 2000, 6000, 0.12, "bandpass", 2, 0.1); v.notes(0.4, 0.06, [C6, 1318, 1568], 0.25, 0.08, "sine"); },
+  toy: (v) => { const p = rnd(0.95, 1.08); v.tone(0, 0.11, 900 * p, 1500 * p, 0.22, "square", 0.004); v.tone(0.13, 0.16, 1250 * p, 820 * p, 0.2, "square", 0.004); },
+  revive: (v) => { v.notes(0, 0.09, [G4, C5, E5, G5, C6], 0.6, 0.16, "sine"); v.tone(0.1, 1.2, 1568, 1568, 0.05, "triangle", 0.3); },
 };
 export const SFX_NAMES = Object.keys(BANK) as SfxName[];
 

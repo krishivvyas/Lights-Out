@@ -55,6 +55,26 @@ export const RULES = {
   listenDuration: 2,
   listenMemory: 3,
 
+  // hider classes (one Teleporter and one Taunter every match, a Saint half the time; the rest are plain hiders)
+  saintChance: 0.5,
+  teleportUses: 1,
+  /** seconds the seekers see a light where the Teleporter landed */
+  beaconTime: 6,
+  toyUses: 3,
+  /** how far a toy is thrown, and when it squeaks after landing */
+  toyThrow: 3.5,
+  toySqueaks: [0.6, 2.2, 3.8] as readonly number[],
+  toyLife: 8,
+  toyHearRange: 9,
+  reviveUses: 1,
+  reviveRange: 2,
+  powerCooldown: 2,
+  scoreToyFool: 30,
+  scoreRevive: 50,
+  maxSeekers: 3,
+  /** more seekers search a shorter time (index = seekers − 1), so extra seekers stay fair; tuned with `npm run sim` */
+  seekTimeScale: [1, 0.42, 0.3] as readonly number[],
+
   // ghosts
   booPerRound: 1,
   booCreditWindow: 8,

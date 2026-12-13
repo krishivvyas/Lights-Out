@@ -276,7 +276,7 @@ export class RoomCore {
     const isHost = s.pid === this.host;
     const idle = e.phase === "lobby" || e.phase === "matchEnd";
     switch (m.t) {
-      case "move": case "action": case "secondary": case "emote": case "mic":
+      case "move": case "action": case "secondary": case "power": case "emote": case "mic":
         e.input(s.pid, m);
         break;
       case "look": {

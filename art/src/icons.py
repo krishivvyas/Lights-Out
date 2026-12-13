@@ -149,6 +149,40 @@ ICONS = {"icon-" + k: f for k, f in dict(transform=i_transform, poke=i_poke, hop
 ICONS["icon-mic-off"] = lambda s: i_mic(s, True)
 
 
+# ------------------------------------------------------------------ hider class powers
+def p_teleport(s):
+    """a swirl of night with a star in it: in here, out over there"""
+    s.oval(C, C + 6, 96, 96, "#8a5bd6", shade=0.35, light=0.2)
+    for k, (r, c) in enumerate(((74, "#12b0a2"), (50, "#2590ee"), (28, "#0a1f4d"))):
+        s.oval(C + k * 6, C + 6 - k * 4, r, r * 0.96, c, shade=0.2, light=0.1)
+    s.rod(curve([(C - 70, C + 40), (C - 40, C - 64), (C + 50, C - 70), (C + 78, C + 6)]), 13, "#fff4d8", line=0, shade=0)
+    s.shape(star_pts(C + 14, C - 6, 30, 0.2), "#f8cb50", light=0)
+    for x, y, r in ((52, 46, 16), (210, 196, 14), (204, 52, 10)):
+        s.shape(star_pts(x, y, r, 0.1), "#f8cb50", light=0)
+
+
+def p_toy(s):
+    """a squeaky rubber duck mid-squeak"""
+    s.blob([(54, 168), (70, 130), (118, 124), (168, 134), (206, 120), (214, 158), (196, 204), (128, 220), (74, 210)], "#f8cb50", warm=True)
+    s.oval(104, 102, 50, 48, "#f8cb50", shade=0.25, light=0.25)
+    s.blob([(58, 104), (24, 110), (30, 126), (62, 122)], "#ec3f22")
+    eye(s, 112, 92, 0.75)
+    s.ink(curve([(132, 168), (160, 150), (184, 170)]), 9, "#c08412", 0.9)
+    for a in (-1.25, -0.75, -0.25):
+        s.rod([(176 + np.cos(a) * 26, 96 + np.sin(a) * 26), (176 + np.cos(a) * 50, 96 + np.sin(a) * 50)], 10, "#ec3f22", line=0, shade=0)
+
+
+def p_saint(s):
+    """a golden halo over a small heart with wings"""
+    s.rod(ell(C, 66, 74, 26, 0, 360, 40), 20, "#f8cb50", line=0, shade=0.15)
+    for d in (-1, 1):
+        s.blob([(C + d * 30, 150), (C + d * 92, 104), (C + d * 112, 128), (C + d * 98, 168), (C + d * 70, 190), (C + d * 36, 186)], "#fffdf4", shade=0.25)
+    s.shape(np.vstack([ell(C - 22, 150, 30, 30, 140, 330, 16), ell(C + 22, 150, 30, 30, 210, 400, 16), [(C, 214)]]), "#ef5d8c", light=0.2)
+
+
+POWERS = {"icon-teleport": (p_teleport, 901), "icon-toy": (p_toy, 902), "icon-saint": (p_saint, 903)}
+
+
 # ------------------------------------------------------------------ emotes: the moon makes faces
 def e_laugh(s):
     moonface(s); cheeks(s)
@@ -380,6 +414,9 @@ if __name__ == "__main__":
             s = Sprite(N, N, 200 + len(n)); f(s); sticker(s, "emote-" + n)
         for n, f in AWARDS.items():
             s = Sprite(N, N, 300 + len(n)); f(s); sticker(s, "award-" + n, 160)
+    if want("icons") or want("powers"):
+        for n, (f, seed) in POWERS.items():
+            s = Sprite(N, N, seed); f(s); sticker(s, n)
     if want("roles"):
         for n in ("hider", "seeker", "ghost"):
             save(role(n), f"role-{n}.webp", quality=84, size=(360, 500))

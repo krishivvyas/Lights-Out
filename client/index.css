@@ -348,3 +348,20 @@ img, button { -webkit-touch-callout: none; }
 @keyframes turn { 0%, 30% { transform: rotate(0); } 50%, 80% { transform: rotate(-90deg); } }
 .overlay { padding-left: max(1rem, env(safe-area-inset-left)); padding-right: max(1rem, env(safe-area-inset-right)); }
 .lobby > div { padding-left: max(0.75rem, env(safe-area-inset-left)); padding-right: max(0.75rem, env(safe-area-inset-right)); padding-top: max(0.75rem, env(safe-area-inset-top)); }
+
+/* ---------------------------------------------------------------- hider class powers */
+.act-power { background: linear-gradient(#b48cff, #7a52d6); }
+.act-power.is-on { outline: 4px solid var(--mustard); outline-offset: 2px; }
+.uses-pip {
+  position: absolute; top: -4px; left: -4px; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 11px;
+  background: var(--mustard); color: #0a1f4d; font-size: 12px; font-weight: 900; line-height: 22px; text-align: center;
+  box-shadow: 0 2px 0 #0a1f4d;
+}
+.class-line { display: flex; align-items: center; gap: 8px; margin-top: 6px; text-align: left; font-size: 0.85em; }
+.class-line img { width: 40px; height: 40px; flex: none; }
+.teleport-map { display: block; width: min(86vw, 132vh, 640px); max-height: 64vh; cursor: crosshair; touch-action: none; }
+.tm-room { fill: #fff4d8; stroke: #0a1f4d; stroke-width: 0.15; }
+.tm-room:hover { fill: #ffe7a6; }
+.tm-door { fill: #fff4d8; }
+.tm-seeker { fill: #ec3f22; stroke: #fff; stroke-width: 0.15; }
+.tm-you { fill: #8a5bd6; stroke: #fff; stroke-width: 0.15; }

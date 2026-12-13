@@ -56,6 +56,7 @@ export class GameController {
     this.input = new Input(host, {
       onAction: () => this.action(),
       onSecondary: () => this.secondary(),
+      onPower: () => this.power(),
       onTalk: (on) => this.voice?.hold(on),
       onEmote: (i) => this.transport.send({ t: "emote", e: i }),
     });
@@ -86,6 +87,21 @@ export class GameController {
 
   action() { buzz(8); this.transport.send({ t: "action" }); }
   secondary() { buzz(8); this.transport.send({ t: "secondary" }); }
+  /** class power; the Teleporter first picks a spot on the map */
+  power() {
+    const v = this.view;
+    if (!v || v.you.role !== "hider" || v.phase !== "seek" || v.you.uses <= 0 || v.you.powerCd > 0) return;
+    buzz(8);
+    if (v.you.cls === "teleporter") this.store.set({ picking: !this.store.state.picking });
+    else this.transport.send({ t: "power" });
+  }
+  teleportTo(x: number, y: number) {
+    this.store.set({ picking: false });
+    buzz([20, 30, 40]);
+    this.transport.send({ t: "power", x, y });
+  }
+  /** the house, for the Teleporter's map */
+  get houseLayout() { return this.layout; }
 
   private onMsg(m: ServerMsg) {
     switch (m.t) {
@@ -151,6 +167,7 @@ export class GameController {
       if (v.phase === "reveal") this.store.set({ summary: null, match: null });
       if (v.phase === "lobby") this.store.set({ summary: null, match: null });
     }
+    if (this.store.state.picking && (v.phase !== "seek" || v.you.role !== "hider" || v.you.uses <= 0)) this.store.set({ picking: false });
     // events → feed / effects
     const feed = this.store.state.feed.filter((f) => performance.now() - f.t < 5000);
     this.scene.localId = v.you.id;
@@ -204,6 +221,16 @@ export class GameController {
         if (!seeker && at) this.scene.event("boo", ev.x!, ev.y!, mine);
         if (!seeker && ev.a) this.scene.act(ev.a, "boo");
         this.scene.addShake(0.12);
+        break;
+      case "teleport":
+        // the departure puff is only seen if you could see it; the landing light is for everybody
+        if (at && (visible || ev.e === 1)) this.scene.event("teleport", ev.x!, ev.y!, mine);
+        if (mine) buzz([20, 30, 40]);
+        break;
+      case "toy": if (at && visible) this.scene.event("toy", ev.x!, ev.y!, false); break;
+      case "revive":
+        if (at) this.scene.event("revive", ev.x!, ev.y!, mine);
+        if (mine) buzz([30, 40, 30]);
         break;
       case "caughtYou": buzz([80, 50, 160]); break;
       case "stunned": buzz([40, 30, 40]); break;
@@ -307,6 +334,9 @@ export class GameController {
       this.scene.setProps(this.propsToDraw(v));
       this.scene.setBatteries(v.you.role === "seeker" || v.you.role === "hider" ? v.batteries : v.batteries);
       this.scene.setRipples(v.ripples);
+      this.scene.setToys(v.toys);
+      this.scene.setBeacons(v.beacons);
+      this.scene.setHalos(v.you.role === "seeker" ? [] : (v.team ?? []).filter((t) => t[1] === "saint" && t[2] > 0).map((t) => t[0]));
       const pid = v.players.find((p) => p.id === v.you.id)?.pid;
       const pos = this.scene.entityPos(v.you.id) ?? (pid ? this.scene.propWorld(pid) : null);
       const fx = pos?.x ?? v.you.x, fy = pos?.z ?? v.you.y;

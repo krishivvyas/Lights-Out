@@ -81,7 +81,8 @@ export default function Hud({ ctl, onHome, onPlayAgain }: { ctl: GameController;
       )}
 
       {/* role reveal */}
-      {v.phase === "reveal" && <RoleCard role={you.role} modifier={MODIFIER_NAMES[v.modifier]} />}
+      {v.phase === "reveal" && <RoleCard role={you.role} cls={you.cls} modifier={MODIFIER_NAMES[v.modifier]} />}
+      {st.picking && <TeleportMap ctl={ctl} v={v} />}
 
       {/* action buttons */}
       {inRound && <Actions ctl={ctl} v={v} />}
@@ -143,7 +144,8 @@ function BatteryBar({ battery }: { battery: number }) {
 }
 
 /** The role reveal: a painted card tumbles in, shows its back, and flips. */
-function RoleCard({ role, modifier }: { role: string; modifier: string }) {
+function RoleCard({ role, cls, modifier }: { role: string; cls: string; modifier: string }) {
+  const power = role === "hider" && cls !== "normal" ? S.cls[cls] : null;
   const seeker = role === "seeker", w = seeker ? WORD_ART.seek : WORD_ART.hide;
   return (
     <div className="absolute inset-0 flex flex-col items-center justify-center overlay">
@@ -158,15 +160,48 @@ function RoleCard({ role, modifier }: { role: string; modifier: string }) {
           </div>
         </div>
       )}
-      <div className="role-tip paper">{seeker ? S.seekerHint : S.hiderHint}{modifier && <div className="mt-1 text-[var(--red)]">{modifier}</div>}</div>
+      <div className="role-tip paper">
+        {seeker ? S.seekerHint : S.hiderHint}
+        {power && <div className="class-line"><img src={ART.icon(CLASS_ICON[cls])} alt="" draggable={false} /><span><b>{S.youAreClass(power.name)}</b> {power.hint}</span></div>}
+        {modifier && <div className="mt-1 text-[var(--red)]">{modifier}</div>}
+      </div>
+    </div>
+  );
+}
+
+const CLASS_ICON: Record<string, string> = { teleporter: "teleport", taunter: "toy", saint: "saint" };
+
+/** The Teleporter's map: the house from above; tap a room to land there. */
+function TeleportMap({ ctl, v }: { ctl: GameController; v: View }) {
+  const L = ctl.houseLayout;
+  if (!L) return null;
+  const pick = (e: React.PointerEvent<SVGSVGElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const x = ((e.clientX - r.left) / r.width) * L.w, y = ((e.clientY - r.top) / r.height) * L.h;
+    if (L.roomOf[Math.floor(y) * L.w + Math.floor(x)] >= 0) ctl.teleportTo(x, y);
+  };
+  return (
+    <div className="pointer-events-auto absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 overlay" onPointerDown={(e) => { if (e.target === e.currentTarget) ctl.store.set({ picking: false }); }}>
+      <div className="text-xl font-black text-[var(--mustard)]">{S.pickSpot}</div>
+      <div className="panel p-3">
+        <svg className="teleport-map" viewBox={`0 0 ${L.w} ${L.h}`} style={{ aspectRatio: `${L.w} / ${L.h}` }} onPointerDown={pick} role="img" aria-label={S.pickSpot}>
+          {L.rooms.map((r) => <rect key={r.id} x={r.x} y={r.y} width={r.w} height={r.h} rx={0.3} className="tm-room" />)}
+          {L.doors.map((d, i) => <rect key={"d" + i} x={d.x + 0.1} y={d.y + 0.1} width={0.8} height={0.8} className="tm-door" />)}
+          {v.players.filter((p) => p.role === "seeker").map((p) => <circle key={p.id} cx={p.x} cy={p.y} r={0.55} className="tm-seeker" />)}
+          <circle cx={v.you.x} cy={v.you.y} r={0.55} className="tm-you" />
+        </svg>
+      </div>
+      <button className="menu-btn px-6" onClick={() => ctl.store.set({ picking: false })}>{S.cancel}</button>
     </div>
   );
 }
 
 function Actions({ ctl, v }: { ctl: GameController; v: View }) {
   const you = v.you;
+  const st = useSyncExternalStore(ctl.store.subscribe, ctl.store.get);
   let main: { label: string; icon: string; disabled?: boolean } | null = null;
   let second: { label: string; icon: string; cd: number; max: number; disabled?: boolean } | null = null;
+  const power = you.role === "hider" && you.cls !== "normal" && (v.phase === "hide" || v.phase === "seek") ? S.cls[you.cls] : null;
   const canAct = !you.frozen && you.caught <= 0;
   if (you.role === "hider") {
     if (you.dis) {
@@ -195,6 +230,20 @@ function Actions({ ctl, v }: { ctl: GameController; v: View }) {
           <Icon src={ART.icon("mic")} size="h-7 w-7" text="text-xl" />
           <span className="text-[10px] font-bold">{S.talk}</span>
           <kbd className="kbd">V</kbd>
+        </button>
+      )}
+      {power && (
+        <button
+          className={`act-btn act-small act-power ${st.picking ? "is-on" : ""}`}
+          disabled={!canAct || v.phase !== "seek" || you.uses <= 0 || you.powerCd > 0}
+          onPointerDown={(e) => { e.preventDefault(); ctl.power(); }}
+          aria-label={power.power}
+        >
+          <CooldownRing frac={you.powerCd > 0 ? you.powerCd / RULES.powerCooldown : 0} />
+          <Icon src={ART.icon(CLASS_ICON[you.cls])} size="h-9 w-9" text="text-2xl" />
+          <span className="text-[10px] font-bold">{you.uses > 0 ? power.power : S.usedUp}</span>
+          {you.uses > 0 && <span className="uses-pip">{you.uses}</span>}
+          <kbd className="kbd">Q</kbd>
         </button>
       )}
       {second && (

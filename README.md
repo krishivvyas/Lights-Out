@@ -20,6 +20,20 @@ Made with 💖 by LaughingHermit
 
 A round is 20 seconds of hiding and 2½ minutes of seeking. Everyone gets a turn as the seeker. Bots fill the empty seats.
 
+Seekers can **listen**: they hear hiders who talk or laugh nearby, and the Listen button (E) shows ripples where something made a noise in the last few seconds.
+
+### Hider classes
+
+At the start of every match the game secretly deals out classes. There is always one **Teleporter** and one **Taunter**, and about half the time a **Saint**. Everyone else is a plain hider. Your teammates (and ghosts) know who is who; the seekers don't. Powers work while seeking is on, with the purple button (Q):
+
+| Class | Power |
+|---|---|
+| ✨ **Teleporter** | Once a match: pick any room on the map and land there. A light shows everyone the landing spot for a few seconds, so hide again quickly. |
+| 🦆 **Taunter** | 3 squeaky toys. Throw one where you're facing; it squeaks three times and shows up on the seekers' radar and Listen ripples. Fool a seeker into a wrong poke nearby for bonus points. Seekers can poke a toy to silence it. |
+| 😇 **Saint** | Once a match: stand next to a caught friend's ghost and bring them back as a hider. Ghosts can see the Saint's halo. |
+
+In the lobby the host can pick **1, 2 or 3 seekers**. With more seekers the seeking time is shorter, so it stays fair; at least two people always hide.
+
 ### Controls
 
 | | Keyboard | Touch |
@@ -27,6 +41,7 @@ A round is 20 seconds of hiding and 2½ minutes of seeking. Everyone gets a turn
 | Move | Arrow keys or WASD | Drag anywhere on the left |
 | Become / unhide / poke | Space | Big button |
 | Hop / listen / BOO | E | Small button |
+| Class power (teleport, toy, revive) | Q | Purple button |
 | Talk (hold-to-talk rooms) | Hold V | Talk button |
 | Emotes | 1 to 4 | Emote bar |
 | Scores | Hold Tab | Tap the "hiding" counter |
@@ -56,14 +71,15 @@ In development the page looks for the server on port 1999 of the same computer. 
 | Command | What it checks |
 |---|---|
 | `npm run typecheck` | TypeScript for client, server and scripts |
-| `npm test` | Rules, house generator, online rooms, Quick Join, XP and outfits |
-| `npm run sim` | 1,000 bot rounds per difficulty: win rate, broken rules, leaked hiding places |
+| `npm test` | Rules, hider classes and powers, house generator, online rooms, Quick Join, XP and outfits |
+| `npm run sim` | 1,000 bot rounds per difficulty: win rate, broken rules, leaked hiding places (`npm run sim -- 400 normal 3` for 3 seekers) |
 | `npm run test:ws` | A live server: join, drop, rejoin, limits (needs `server:dev`) |
 | `npm run test:online` | Two real browsers in one room (needs `dev` and `server:dev`) |
 | `npm run test:voice` | Two browsers really talking, with a fake microphone (needs `dev` and `server:dev`) |
 | `npm run test:audio` | Every sound effect and the music (needs `dev`) |
 | `npm run test:ui` | Menus, settings and the whole tutorial (needs `dev`) |
 | `npm run test:phone` | Phone sizes, finger-sized buttons, offline Practice (needs `npm run build` and `npx vite preview --port 4173`) |
+| `npm run test:powers` | Teleport map, toys, landing light, Saint halo and revive in Practice (needs `dev`) |
 | `node scripts/play-test.mjs` | A whole practice match, with screenshots (needs `dev`) |
 | `node scripts/creep-test.mjs` | Walking while disguised, and the mic meter (needs `dev`) |
 

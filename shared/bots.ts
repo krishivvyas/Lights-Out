@@ -67,6 +67,7 @@ interface Brain {
   lastPos: Vec;
   // ghost
   booAt: number;
+  powerThink: number;
 }
 
 function brainOf(e: Engine, p: Player): Brain {
@@ -77,7 +78,7 @@ function brainOf(e: Engine, p: Player): Brain {
       spot: null, fleeing: false, giggleUntil: 0, lastGiggle: -99, creepUntil: -99, creepX: 0, creepY: 0,
       known: new Map(), seenEmpty: new Map(), poked: new Set(), visited: new Set(), sweepRoom: -1, sweepPoints: [],
       target: null, targetSince: 0, leads: [], stuckT: 0, lastPos: { x: p.x, y: p.y },
-      booAt: e.time + 10 + e.rng() * 40,
+      booAt: e.time + 10 + e.rng() * 40, powerThink: 0,
     };
     p.brain = b;
   }
@@ -137,6 +138,7 @@ function face(e: Engine, p: Player, x: number, y: number) {
 function thinkHider(e: Engine, p: Player, b: Brain, diff: (typeof BOT_DIFFICULTY)["easy"], dt: number) {
   if (p.caughtT > 0) return;
   const events = eventsFor(e, p);
+  if (usePower(e, p, b, diff)) return;
 
   if (p.dis) {
     if (e.time < b.creepUntil) e.input(p.id, { t: "move", x: b.creepX, y: b.creepY });
@@ -207,6 +209,41 @@ function thinkHider(e: Engine, p: Player, b: Brain, diff: (typeof BOT_DIFFICULTY
     }
   }
   void dt;
+}
+
+/** Class powers, judged from the bot's own view like everything else. Returns true if the bot acted. */
+function usePower(e: Engine, p: Player, b: Brain, diff: (typeof BOT_DIFFICULTY)["easy"]): boolean {
+  if (e.phase !== "seek" || p.uses <= 0 || p.powerCd > 0 || p.hopT > 0 || p.undisT > 0 || e.time < b.powerThink) return false;
+  b.powerThink = e.time + 0.5;
+  const v = buildView(e, p.id, { bot: true });
+  const seekers = v.players.filter((q) => q.role === "seeker");
+  let nearest = Infinity, ns: (typeof seekers)[number] | null = null;
+  for (const s of seekers) { const d = Math.hypot(s.x - p.x, s.y - p.y); if (d < nearest) { nearest = d; ns = s; } }
+  if (p.cls === "saint") {
+    const ghost = v.players.find((q) => q.role === "ghost" && !q.caught && Math.hypot(q.x - p.x, q.y - p.y) < RULES.reviveRange - 0.2);
+    if (ghost && nearest > 2.5) { e.input(p.id, { t: "power" }); return true; }
+  } else if (p.cls === "teleporter" && ns && nearest < 2.4) {
+    // the seeker is right here and looking: jump far away (the landing light gives a few seconds' head start to hide again)
+    let off = Math.abs(Math.atan2(p.y - ns.y, p.x - ns.x) - ns.dir);
+    if (off > Math.PI) off = 2 * Math.PI - off;
+    if (off < 0.9 && e.rng() < 0.6 * (1 - diff.mistake)) {
+      for (let tries = 0; tries < 40; tries++) {
+        const x = 1 + e.rng() * (e.layout.w - 2), y = 1 + e.rng() * (e.layout.h - 2);
+        if (seekers.some((s) => Math.hypot(s.x - x, s.y - y) < 9) || !e.teleportSpot(x, y)) continue;
+        e.input(p.id, { t: "power", x, y });
+        b.spot = null; b.fleeing = true; b.path = []; b.nextThink = e.time + 0.6;
+        return true;
+      }
+    }
+  } else if (p.cls === "taunter" && ns && nearest > 4.5 && nearest < 10 && e.rng() < 0.08) {
+    // lob a toy away from yourself, roughly across the seeker's path
+    const a = Math.atan2(ns.y - p.y, ns.x - p.x) + (e.rng() < 0.5 ? 1.2 : -1.2);
+    e.input(p.id, { t: "move", x: Math.cos(a), y: Math.sin(a) });
+    e.input(p.id, { t: "power" });
+    e.input(p.id, { t: "move", x: 0, y: 0 });
+    return true;
+  }
+  return false;
 }
 
 function chooseHidingSpot(e: Engine, p: Player, v: View, diff: (typeof BOT_DIFFICULTY)["easy"]): Vec | null {
@@ -328,7 +365,7 @@ function nearestFreeNeighbour(e: Engine, x: number, y: number, from: Vec): Vec |
 
 function absorbEvent(e: Engine, b: Brain, ev: ViewEvent) {
   if (ev.x === undefined || ev.y === undefined) return;
-  const w: Record<string, number> = { poof: 0.9, unpoof: 0.9, hop: 1.0, giggle: 0.9, boo_thump: 0.7, boo_giggle: 0.7, boo_pan: 0.7 };
+  const w: Record<string, number> = { poof: 0.9, unpoof: 0.9, hop: 1.0, giggle: 0.9, boo_thump: 0.7, boo_giggle: 0.7, boo_pan: 0.7, toy: 0.45, teleport: 1.4, revive: 1.0 };
   if (w[ev.k]) b.leads.push({ x: ev.x, y: ev.y, t: e.time, w: w[ev.k] });
 }
 
@@ -368,6 +405,7 @@ function perceive(e: Engine, p: Player, b: Brain, v: View) {
     if (seenNow.has(Math.round(k.y) * L.w + Math.round(k.x))) continue;
     if (e.isLitBy(p, k.x + 0.5, k.y + 0.5) && Math.hypot(k.x + 0.5 - p.x, k.y + 0.5 - p.y) < r - 0.5) b.known.delete(id);
   }
+  for (const bc of v.beacons) if (bc[2] < 0.6) b.leads.push({ x: bc[0], y: bc[1], t: e.time, w: 1.4 });
   for (const rp of v.ripples) b.leads.push({ x: rp[0], y: rp[1], t: e.time - rp[2], w: 0.8 });
   for (const vc of v.voices ?? []) b.leads.push({ x: vc[0], y: vc[1], t: e.time, w: 0.6 + vc[2] });
   b.leads = b.leads.filter((l) => e.time - l.t < 8).slice(-40);
@@ -414,7 +452,7 @@ function decideSeeker(e: Engine, p: Player, b: Brain, diff: (typeof BOT_DIFFICUL
 
   // 2. most suspicious known prop
   // get bolder as time runs out
-  const urgency = 1 - Math.max(0, Math.min(1, e.phaseT / e.settings.seekTime));
+  const urgency = 1 - Math.max(0, Math.min(1, e.phaseT / e.seekLength));
   let best: string | null = null, bs = BOT_SUSPECT - 0.2 * urgency;
   for (const id of b.known.keys()) {
     const s = suspicion(e, b, id, diff);
@@ -486,8 +524,13 @@ function thinkGhost(e: Engine, p: Player, b: Brain, diff: (typeof BOT_DIFFICULTY
     const v = buildView(e, p.id, { bot: true });
     const hiders = v.players.filter((q) => q.role === "hider");
     const seeker = v.players.find((q) => q.role === "seeker");
-    // hover near a hider (a few tiles away)
-    if (hiders.length) {
+    // a Saint with a revive left: go and stand next to them
+    const saint = v.team?.find((t) => t[1] === "saint" && t[2] > 0);
+    const sp = saint && hiders.find((h) => h.id === saint[0]);
+    if (sp && e.rng() < 0.8) {
+      b.goal = { x: sp.x + (e.rng() - 0.5), y: sp.y + (e.rng() - 0.5) };
+    } else if (hiders.length) {
+      // hover near a hider (a few tiles away)
       const h = hiders[Math.floor(e.rng() * hiders.length)];
       const a = e.rng() * Math.PI * 2;
       b.goal = { x: h.x + Math.cos(a) * 3.5, y: h.y + Math.sin(a) * 3.5 };

@@ -25,11 +25,13 @@ export interface GameState {
   connected: boolean;
   /** bumps when voice connections or mutes change */
   voiceRev: number;
+  /** the Teleporter is choosing where to land */
+  picking: boolean;
 }
 
 export class Store {
   state: GameState = {
-    view: null, roster: [], host: "", code: "", settings: null, summary: null, match: null, feed: [], notice: "", adminMsg: "", fps: 0, ping: 0, you: "", startsIn: 0, error: null, connected: true, voiceRev: 0,
+    view: null, roster: [], host: "", code: "", settings: null, summary: null, match: null, feed: [], notice: "", adminMsg: "", fps: 0, ping: 0, you: "", startsIn: 0, error: null, connected: true, voiceRev: 0, picking: false,
   };
   private fns = new Set<() => void>();
   subscribe = (fn: () => void) => { this.fns.add(fn); return () => { this.fns.delete(fn); }; };
