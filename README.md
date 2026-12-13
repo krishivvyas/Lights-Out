@@ -4,7 +4,9 @@
 
 **Hide as anything. Seek in the dark. Don't laugh.**
 
-A multiplayer hide-and-seek game for the browser, on phones and computers. Hiders turn into cushions, kettles and potted plants in a picture-book house. One seeker walks through the dark with a torch, looking for the cushion that wasn't there before. If you use your microphone, the seeker can hear you giggle.
+▶ **Play now: https://lightout.chapaa.workers.dev**
+
+A multiplayer hide-and-seek game for the browser, on phones and computers. Hiders turn into cushions, kettles and potted plants in a picture-book house. The seekers walk through the dark with torches, looking for the cushion that wasn't there before. Some hiders get secret powers: teleport, squeaky toys, or bringing a friend back. If you use your microphone, the seeker can hear you giggle.
 
 No account, no download, no ads. On a phone you can add it to your home screen, and Practice then works without internet.
 
@@ -48,7 +50,7 @@ In the lobby the host can pick **1, 2 or 3 seekers**. With more seekers the seek
 
 ### Levels and the locker
 
-Every match gives XP, and there is a new challenge each day. Levels unlock hats, torch colours, transform puffs and ghost trails in the **Locker**. They are only for looks: nobody gets an advantage. Progress is saved in your browser, so clearing the browser's data resets it.
+Every match gives XP, and there is a new challenge each day. Levels unlock hats, torch colours, transform puffs and ghost trails in the **Locker**. They are only for looks: nobody gets an advantage. Progress is saved in your browser. Sign in with Google (in the Locker) to keep it on all your devices; clearing a browser's data then loses nothing.
 
 New here? Tap **How to Play** for a short hands-on tutorial.
 
@@ -71,7 +73,7 @@ In development the page looks for the server on port 1999 of the same computer. 
 | Command | What it checks |
 |---|---|
 | `npm run typecheck` | TypeScript for client, server and scripts |
-| `npm test` | Rules, hider classes and powers, house generator, online rooms, Quick Join, XP and outfits |
+| `npm test` | Rules, hider classes and powers, house generator, online rooms, Quick Join, XP and outfits, account saves (the Supabase rules run in a real Postgres) |
 | `npm run sim` | 1,000 bot rounds per difficulty: win rate, broken rules, leaked hiding places (`npm run sim -- 400 normal 3` for 3 seekers) |
 | `npm run test:ws` | A live server: join, drop, rejoin, limits (needs `server:dev`) |
 | `npm run test:online` | Two real browsers in one room (needs `dev` and `server:dev`) |
@@ -116,6 +118,7 @@ python art/src/build_all.py   # about 8 minutes; needs numpy, Pillow and the cla
 - Voice goes directly from browser to browser, so people you talk with could see your IP address. In public rooms nobody connects to you until you tap the microphone.
 - Your voice is only sent to players who are allowed to hear you at that moment.
 - Your nickname, colour, volume settings and a random seat key are stored in your own browser.
+- Signing in is optional. If you sign in with Google, Supabase stores your account (Google name and email) and one row of game progress: nickname, XP, level, outfit and match counts. Nothing else, and never anything about voice. Other players can't read it.
 
 ## Deploying
 
@@ -127,6 +130,15 @@ npm run deploy        # builds the game, then deploys it; prints the address
 ```
 
 The first time, put that address in `.env.local` as `VITE_SERVER_HOST=<name>.<account>.workers.dev` (no `https://`) and run `npm run deploy` again, so the game knows where its server is.
+
+### Sign-in (optional)
+
+Without these steps the game works the same, and progress stays on each device. Everything below is on free plans that need no card.
+
+1. **Supabase project.** At supabase.com create a free project. In **SQL Editor** paste all of `supabase/schema.sql` and run it.
+2. **Google login.** In the Google Cloud console create an OAuth client (type "Web application"). Add this as an authorised redirect URI: `https://<your-project>.supabase.co/auth/v1/callback`. In Supabase → **Authentication → Sign In / Providers → Google**, turn it on and paste the client ID and secret.
+3. **Where to come back to.** In Supabase → **Authentication → URL Configuration** set the Site URL to your game's address, and add `http://localhost:5173` to the redirect URLs for local testing.
+4. **Tell the game.** In `.env.local` add `VITE_SUPABASE_URL=https://<your-project>.supabase.co` and `VITE_SUPABASE_ANON_KEY=<the anon / publishable key>`, then `npm run deploy`. Both are public values made to sit in the browser; the database rules decide what each player may touch. Never put the `service_role` / secret key here.
 
 Optional server secrets, set with `npx wrangler secret put NAME`:
 

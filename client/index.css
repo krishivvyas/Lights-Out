@@ -365,3 +365,16 @@ img, button { -webkit-touch-callout: none; }
 .tm-door { fill: #fff4d8; }
 .tm-seeker { fill: #ec3f22; stroke: #fff; stroke-width: 0.15; }
 .tm-you { fill: #8a5bd6; stroke: #fff; stroke-width: 0.15; }
+
+/* ---------------------------------------------------------------- account (Supabase sign-in) */
+.account-card { margin-top: 10px; padding: 10px 12px; border-radius: 14px; font-size: 13px; line-height: 1.3; color: #0a1f4d; text-align: left; }
+.account-card p { margin: 4px 0 8px; opacity: 0.85; }
+.account-card.is-off p { margin: 0; }
+.account-card.is-in { box-shadow: inset 0 0 0 3px #48a857; }
+.google-btn {
+  display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 16px; border-radius: 999px;
+  background: #fff; color: #1f1f1f; font-weight: 800; border: 2px solid #0a1f4d; box-shadow: 0 3px 0 #0a1f4d;
+}
+.google-btn:disabled { opacity: 0.6; }
+.google-btn:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 #0a1f4d; }
+.account-card .link-btn { min-height: 40px; padding: 0 4px; font-weight: 800; text-decoration: underline; color: #0a1f4d; }

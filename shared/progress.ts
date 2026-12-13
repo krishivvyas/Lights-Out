@@ -64,3 +64,29 @@ export function dailyChallenge(day: string): Challenge {
   const n = Math.round(Date.parse(day + "T00:00:00Z") / 86400000);
   return CHALLENGES[(((n * 7) % CHALLENGES.length) + CHALLENGES.length) % CHALLENGES.length];
 }
+
+// ---------------------------------------------------------------- saving to an account
+/** what gets saved per player (localStorage, and the account when signed in) */
+export interface SavedProgress { xp: number; matches: number; wins: number; lastMatch: string; day: string; count: number; done: boolean; seen: number }
+
+/** XP needed to reach the top level (the server never stores more than this) */
+export const MAX_XP = Array.from({ length: MAX_LEVEL - 1 }, (_, i) => xpForNext(i + 1)).reduce((a, b) => a + b, 0);
+
+/**
+ * Two saves of the same player (this device and the account) become one, losing nothing:
+ * the bigger numbers win, and today's challenge keeps the furthest progress.
+ */
+export function mergeProgress(a: SavedProgress, b: SavedProgress): SavedProgress {
+  const today = a.day >= b.day ? a.day : b.day;
+  const sa = a.day === today, sb = b.day === today;
+  return {
+    xp: Math.min(MAX_XP, Math.max(a.xp, b.xp)),
+    matches: Math.max(a.matches, b.matches),
+    wins: Math.max(a.wins, b.wins),
+    lastMatch: a.xp >= b.xp ? a.lastMatch : b.lastMatch,
+    day: today,
+    count: Math.max(sa ? a.count : 0, sb ? b.count : 0),
+    done: (sa && a.done) || (sb && b.done),
+    seen: Math.max(a.seen, b.seen),
+  };
+}

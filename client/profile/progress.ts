@@ -1,10 +1,10 @@
 /** XP, unlocks and the daily challenge, kept on this device only (localStorage). The rules live in shared/progress.ts. */
 import { COSMETICS, parseLook, lookCode, type Cosmetic, type CosmeticKind } from "../../shared/cosmetics";
-import { addDeeds, dailyChallenge, dayKey, levelOf, matchXp, roundDeeds, type Challenge, type Tally, type XpLine } from "../../shared/progress";
+import { MAX_XP, addDeeds, dailyChallenge, dayKey, levelOf, matchXp, roundDeeds, type Challenge, type SavedProgress, type Tally, type XpLine } from "../../shared/progress";
 import type { ServerMsg } from "../../shared/types";
 import { getProfile, saveProfile } from "./profile";
 
-interface Saved { xp: number; matches: number; wins: number; lastMatch: string; day: string; count: number; done: boolean; seen: number }
+type Saved = SavedProgress;
 export interface Gain { lines: XpLine[]; from: number; to: number; unlocked: Cosmetic[] }
 export interface ProgressState extends Saved { challenge: Challenge; gain: Gain | null }
 
@@ -19,7 +19,7 @@ class ProgressStore {
     try { o = (JSON.parse(localStorage.getItem(KEY) ?? "{}") ?? {}) as Partial<Saved>; } catch { /* start fresh */ }
     const today = dayKey(new Date());
     const same = o.day === today;
-    const xp = whole(o.xp);
+    const xp = Math.min(MAX_XP, whole(o.xp));
     this.s = { xp, matches: whole(o.matches), wins: whole(o.wins), lastMatch: String(o.lastMatch ?? ""), day: today, count: same ? whole(o.count) : 0, done: same && !!o.done, seen: whole(o.seen) || 1, challenge: dailyChallenge(today), gain: null };
   }
   get = () => this.s;
@@ -31,6 +31,17 @@ class ProgressStore {
     for (const f of this.fns) f();
   }
   get level() { return levelOf(this.s.xp).level; }
+
+  /** what gets saved (also to the account) */
+  saved(): Saved {
+    const { challenge: _c, gain: _g, ...save } = this.s;
+    return save;
+  }
+  /** take over a save merged with the account's */
+  adopt(v: Saved) {
+    const today = dayKey(new Date());
+    this.set({ ...v, xp: Math.min(MAX_XP, whole(v.xp)), day: today, count: v.day === today ? v.count : 0, done: v.day === today && v.done, challenge: dailyChallenge(today) });
+  }
 
   /** a new day brings a new challenge, even if the page stayed open */
   refreshDay() {

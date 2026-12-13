@@ -7,6 +7,7 @@ import { HAT_COLS, hatColumn } from "../game/kid";
 import { ART, COLOR_HEX } from "./art";
 import { Bit, KidSprite, PoofBurst, STYLE_BITS } from "./Sprites";
 import { LevelBar } from "./Progress";
+import AccountCard from "./Account";
 import { S } from "./strings";
 
 /** Dress up your kid. Everything is earned by playing; nothing is sold. */
@@ -43,6 +44,7 @@ export default function Locker({ onClose, inRoom }: { onClose: () => void; /** t
             {COLOR_HEX.map((c, i) => <button key={c} style={{ background: c }} aria-label={S.colourName[i]} title={S.colourName[i]} aria-pressed={me.color === i} onClick={() => paint(i)} />)}
           </div>}
           <LevelBar xp={st.xp} />
+          {!inRoom && <AccountCard />}
         </div>
         <div className="locker-shelf">
           <div className="flex items-center justify-between gap-2">

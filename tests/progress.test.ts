@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BEAM_COLORS, botLook, cleanLook, COSMETICS, DEFAULT_LOOK, KINDS, lookCode, ofKind, parseLook } from "../shared/cosmetics";
-import { CHALLENGES, dailyChallenge, dayKey, levelOf, matchXp, MAX_LEVEL, roundDeeds, xpForNext } from "../shared/progress";
+import { CHALLENGES, dailyChallenge, dayKey, levelOf, matchXp, MAX_LEVEL, MAX_XP, mergeProgress, roundDeeds, xpForNext } from "../shared/progress";
 import { parseClientMsg, type RoundSummary } from "../shared/types";
 
 describe("looks", () => {
@@ -58,5 +58,24 @@ describe("daily challenge", () => {
       seen.add(dailyChallenge(a).text);
     }
     expect(seen.size).toBe(CHALLENGES.length);
+  });
+});
+
+describe("saving to an account", () => {
+  const base = { xp: 0, matches: 0, wins: 0, lastMatch: "", day: "2026-12-13", count: 0, done: false, seen: 1 };
+  it("keeps the bigger numbers from both devices", () => {
+    const phone = { ...base, xp: 900, matches: 4, wins: 1, lastMatch: "m-phone", seen: 5 };
+    const laptop = { ...base, xp: 400, matches: 7, wins: 3, lastMatch: "m-laptop", seen: 3 };
+    expect(mergeProgress(phone, laptop)).toEqual({ ...base, xp: 900, matches: 7, wins: 3, lastMatch: "m-phone", seen: 5 });
+    expect(mergeProgress(laptop, phone)).toEqual(mergeProgress(phone, laptop));
+  });
+  it("only keeps today's challenge progress, and never goes past the top level", () => {
+    const old = { ...base, day: "2026-12-12", count: 3, done: true };
+    const now = { ...base, day: "2026-12-13", count: 1 };
+    expect(mergeProgress(old, now)).toMatchObject({ day: "2026-12-13", count: 1, done: false });
+    expect(mergeProgress({ ...now, done: true, count: 2 }, { ...now, count: 1 })).toMatchObject({ count: 2, done: true });
+    expect(mergeProgress({ ...base, xp: 10 ** 9 }, base).xp).toBe(MAX_XP);
+    expect(levelOf(MAX_XP).level).toBe(MAX_LEVEL);
+    expect(levelOf(MAX_XP - 1).level).toBe(MAX_LEVEL - 1);
   });
 });

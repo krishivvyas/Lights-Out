@@ -26,7 +26,10 @@ export function getProfile(): Profile {
   saveProfile({ name: randomName(), color: Math.floor(Math.random() * 8), look: cleanLook("") });
   return cached!;
 }
-export function saveProfile(p: Profile) { cached = p; write("lo.profile", JSON.stringify(p)); }
+const listeners = new Set<() => void>();
+export function saveProfile(p: Profile) { cached = p; write("lo.profile", JSON.stringify(p)); for (const f of listeners) f(); }
+/** called after every change (the account sync listens) */
+export function onProfileSaved(fn: () => void) { listeners.add(fn); return () => { listeners.delete(fn); }; }
 
 let key = "";
 export function playerKey(): string {

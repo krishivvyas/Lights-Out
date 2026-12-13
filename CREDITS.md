@@ -19,10 +19,11 @@ The wordmark and the text baked into icons/loading cards were rendered at build 
 | Vitest | MIT | https://github.com/vitest-dev/vitest |
 | tsx | MIT | https://github.com/privatenumber/tsx |
 | puppeteer-core | Apache-2.0 | https://github.com/puppeteer/puppeteer |
+| PGlite (tests only) | Apache-2.0 | https://github.com/electric-sql/pglite |
 | wrangler | MIT OR Apache-2.0 | https://github.com/cloudflare/workers-sdk |
 | TypeScript | Apache-2.0 | https://github.com/microsoft/TypeScript |
 
 ## Services (free tiers, no billing)
-- Cloudflare Workers + Durable Objects + Pages
-- Supabase (optional login)
-- Google public STUN server
+- Cloudflare Workers + Durable Objects + Workers static assets (hosts the game and its server)
+- Google public STUN server (helps voice calls find each other)
+- Supabase (optional Google sign-in and saved progress, free plan)
