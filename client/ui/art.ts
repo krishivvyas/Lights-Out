@@ -3,8 +3,10 @@ export const ART = {
   logo: "/art/logo.webp",
   logoSmall: "/art/logo-small.webp",
   keySky: "/art/key-sky.webp",
+  keyHills: "/art/key-hills.webp",
+  keyHouse: "/art/key-house.webp",
   keyFront: "/art/key-front.webp",
-  keyBeam: "/art/key-beam.webp",
+  letters: "/art/logo-letters.webp",
   icon: (name: string) => `/art/icon-${name}.webp`,
   role: (role: "hider" | "seeker" | "ghost") => `/art/role-${role}.webp`,
   award: (id: string) => `/art/award-${id}.webp`,
@@ -13,3 +15,15 @@ export const ART = {
 
 /** Emote stickers, in the same order as EMOTES in shared/types.ts. */
 export const EMOTE_ART = ["laugh", "shush", "eyes", "ghost", "thumbs", "angry", "sleepy", "party"].map((n) => `/art/emote-${n}.webp`);
+
+/** Painted comic words. */
+export const WORD_ART = {
+  bonk: { src: "/art/word-bonk.webp", aspect: 384 / 115 },
+  boo: { src: "/art/word-boo.webp", aspect: 320 / 113 },
+  caught: { src: "/art/word-caught.webp", aspect: 640 / 130 },
+  hide: { src: "/art/word-hide.webp", aspect: 480 / 163 },
+  seek: { src: "/art/word-seek.webp", aspect: 480 / 151 },
+};
+
+/** Pyjama colours, same order as CHAR_HEX in art/src/common.py. */
+export const COLOR_HEX = ["#f58a25", "#2f86e6", "#ef5d8c", "#48a857", "#8a5bd6", "#f3c02c", "#12b0a2", "#f6ead0"];

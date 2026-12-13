@@ -207,7 +207,7 @@ export class RoomCore {
   private seat(m: Extract<ClientMsg, { t: "hello" }>): { player: Player; notice: string } | null {
     const e = this.engine!;
     const name = this.freeName(m.name);
-    const opts = { color: m.color, hat: m.hat };
+    const opts = { color: m.color, look: m.look };
     const bots = e.bots().filter((b) => !this.awaySince.has(b.id)).sort((a, b) => SEAT_ORDER[a.role] - SEAT_ORDER[b.role]);
     if (e.phase === "lobby" || e.phase === "matchEnd") {
       if (e.players.size >= RULES.maxPlayers) { if (!bots.length) return null; e.removePlayer(bots[0].id); }
@@ -263,7 +263,7 @@ export class RoomCore {
       t: "roster", host: this.host, settings: e.settings, phase: e.phase, code: this.code,
       startsIn: e.phase === "lobby" && this.countdown > 0 ? Math.ceil(this.countdown) : undefined,
       roster: [...e.players.values()].map((p) => ({
-        id: p.id, name: p.name, color: p.color, hat: p.hat, bot: p.bot, difficulty: p.bot ? p.difficulty : undefined,
+        id: p.id, name: p.name, color: p.color, look: p.look, bot: p.bot, difficulty: p.bot ? p.difficulty : undefined,
         role: p.role, score: p.score, connected: p.connected, admin: p.admin || undefined, host: p.id === this.host || undefined, ready: this.ready.has(p.id) || undefined,
       })),
     });
@@ -279,6 +279,11 @@ export class RoomCore {
       case "move": case "action": case "secondary": case "emote": case "mic":
         e.input(s.pid, m);
         break;
+      case "look": {
+        const p = e.players.get(s.pid);
+        if (p && p.look !== m.look) { p.look = m.look; this.rosterDirty = true; }
+        break;
+      }
       case "ready":
         if (m.v) this.ready.add(s.pid); else this.ready.delete(s.pid);
         this.sendRoster();

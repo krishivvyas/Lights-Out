@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import type { GameController } from "../game/controller";
 import { LocalTransport } from "../net/localEngine";
 import { audio } from "../audio/audio";
+import { getProfile } from "../profile/profile";
+import { KidSprite } from "./Sprites";
 import { S } from "./strings";
 
 /** A calm practice house: two easy bots, no twists, and a clock that waits for you. */
@@ -63,23 +65,24 @@ export default function Tutorial({ ctl, onHome, onPractice }: { ctl: GameControl
   const i = ORDER.indexOf(step);
   if (step === "done")
     return (
-      <div className="absolute inset-0 z-40 flex items-center justify-center bg-[#141a33]/70 p-4 text-center text-white">
-        <div className="w-[min(92vw,440px)] rounded-3xl bg-[#1b2246] p-6 shadow-2xl panel-pop">
-          <div className="text-2xl font-black text-amber-200">{S.tut.doneTitle}</div>
+      <div className="absolute inset-0 z-40 flex items-center justify-center overlay p-4 text-center text-white">
+        <div className="panel w-[min(92vw,440px)] p-6 panel-pop">
+          <div className="flex justify-center"><KidSprite color={getProfile().color} look={getProfile().look} clip="cheer" h={130} /></div>
+          <div className="text-2xl font-black text-[var(--mustard)]">{S.tut.doneTitle}</div>
           <p className="mt-2 text-sm text-blue-100/90">{S.tut.done}</p>
           <div className="mt-5 flex flex-wrap justify-center gap-3">
-            <button className="menu-btn bg-amber-400 text-[#1b1630]" onClick={onPractice}>{S.practice}</button>
-            <button className="menu-btn bg-white/15" onClick={onHome}>{S.home}</button>
+            <button className="menu-btn btn-yellow" onClick={onPractice}>{S.practice}</button>
+            <button className="menu-btn btn-night" onClick={onHome}>{S.home}</button>
           </div>
         </div>
       </div>
     );
   return (
     <div className="pointer-events-none absolute inset-0 z-30 text-white">
-      <div className="tut-card" role="status" key={step}>
+      <div className="tut-card paper" role="status" key={step}>
         <div className="text-base font-black leading-snug">{touch ? S.tut.touch[step] : S.tut.keys[step]}</div>
         <div className="mt-2 flex justify-center gap-1.5" aria-label={`${i + 1} / ${ORDER.length - 1}`}>
-          {ORDER.slice(0, -1).map((s, j) => <i key={s} className={`h-2 w-2 rounded-full ${j <= i ? "bg-amber-500" : "bg-black/20"}`} />)}
+          {ORDER.slice(0, -1).map((s, j) => <i key={s} className={`h-2 w-2 rounded-full ${j <= i ? "bg-[var(--red)]" : "bg-black/20"}`} />)}
         </div>
       </div>
       {arrow !== null && <div className="tut-arrow" style={{ rotate: `${arrow}rad` }} aria-hidden><span>➜</span></div>}

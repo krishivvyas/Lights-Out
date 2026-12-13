@@ -1,116 +1,123 @@
-"""LIGHTS OUT wordmark (full + compact), favicon and PWA icons."""
-from common import *  # noqa: F401,F403
-from PIL import Image, ImageFilter
-import numpy as np
+"""The wordmark: fat hand-cut letters (our own shapes, no font), and the app icons.
+
+public/art/logo-letters.webp holds the nine letters in equal cells, so the home screen can drop and flicker them one by
+one; logo.webp / logo-small.webp are the assembled two-line and one-line versions.
+"""
+from grain import *  # noqa: F401,F403
+
+CELL = 260          # paint pixels per letter cell
+LETTERS = "LIGHTSOUT"
+COLS = ["#f8cb50", "#fbf0d6", "#ef5d8c", "#f8cb50", "#7cb9ee", "#fbf0d6", "#f8cb50", "#ec3f22", "#ec3f22"]
+TILT = [-5, 4, -3, 3, -4, 6, 0, 4, -5]
+WIDTH = {"!": 0.44, "B": 0.82, "N": 0.86, "K": 0.82, "C": 0.86, "A": 0.88, "E": 0.8, "D": 0.86}
+WIDTH.update(L=0.72, I=0.42, G=0.9, H=0.86, T=0.82, S=0.8, O=0.98, U=0.86)
 
 
-def dilate(m, r):
-    im = Image.fromarray((m * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(r * 2 + 1))
-    return np.asarray(im, np.float32) / 255
+def strokes(ch):
+    """letter skeletons on a 0..1 box (x to the right, y down)"""
+    return dict(
+        L=[[(.26, .16), (.24, .82)], [(.24, .82), (.74, .80)]],
+        I=[[(.5, .16), (.5, .84)]],
+        G=[curve([(.78, .28), (.56, .15), (.28, .28), (.2, .52), (.3, .76), (.56, .84), (.78, .72), (.79, .55)]), [(.79, .55), (.56, .55)]],
+        H=[[(.22, .16), (.22, .84)], [(.78, .16), (.78, .84)], [(.22, .5), (.78, .5)]],
+        T=[[(.16, .19), (.84, .17)], [(.5, .18), (.5, .84)]],
+        S=[curve([(.76, .27), (.54, .15), (.28, .24), (.3, .43), (.52, .5), (.74, .6), (.74, .77), (.48, .85), (.22, .74)])],
+        B=[[(.26, .16), (.26, .84)], curve([(.26, .17), (.56, .16), (.68, .31), (.54, .46), (.28, .48)]), curve([(.28, .48), (.62, .5), (.76, .66), (.6, .83), (.26, .84)])],
+        N=[[(.22, .84), (.22, .16)], [(.22, .17), (.78, .83)], [(.78, .84), (.78, .16)]],
+        K=[[(.24, .16), (.24, .84)], [(.76, .17), (.28, .54)], [(.42, .46), (.78, .83)]],
+        C=[curve([(.78, .28), (.56, .15), (.28, .28), (.2, .52), (.3, .76), (.56, .85), (.78, .73)])],
+        A=[[(.2, .84), (.5, .16)], [(.5, .16), (.8, .84)], [(.32, .62), (.68, .62)]],
+        E=[[(.28, .16), (.28, .84)], [(.28, .17), (.76, .16)], [(.28, .5), (.68, .49)], [(.28, .83), (.78, .82)]],
+        D=[[(.26, .16), (.26, .84)], curve([(.26, .17), (.6, .2), (.8, .5), (.6, .8), (.26, .83)])],
+        U=[curve([(.22, .16), (.2, .52), (.28, .77), (.5, .85), (.72, .77), (.8, .52), (.78, .16)])],
+    )[ch]
 
 
-def paint_letters(p, tm, seed_shift=0):
-    """watercolour letters inside text mask tm: periwinkle base, indigo pooled at the top, granulated"""
-    m = p.soften(tm, 1.2, 0.12)
-    p.glaze(m, PERIWINKLE, 0.95, edge=0.5, gran=0.5, variation=0.3)
-    top = np.clip(1.15 - (p.YY - p.YY[tm > 0.5].min()) / max(1, np.ptp(p.YY[tm > 0.5])), 0, 1)
-    p.glaze(m * top, MIDNIGHT, 0.75, edge=0.9, gran=0.7, bloom=1, variation=0.35)
+def letter(i, ch=None, c=None, tilt=None, eyes=True):
+    ch, c, rot = ch or LETTERS[i % 9], c or COLS[i % 9], np.radians(TILT[i % 9] if tilt is None else tilt)
+    s = Sprite(CELL, CELL, 300 + i, 0.9)
+    m0 = CELL / 2
+
+    def at(P):
+        P = (np.asarray(P, np.float32) - 0.5) * CELL * 0.86
+        return np.stack([P[:, 0] * np.cos(rot) - P[:, 1] * np.sin(rot) + m0, P[:, 0] * np.sin(rot) + P[:, 1] * np.cos(rot) + m0], 1)
+
+    if ch == "O" and eyes:                       # the O is a wide-awake moon peeking out of the dark
+        s.oval(m0 + 7, m0 + 11, 104, 104, "#0a1f4d", shade=0, light=0)
+        s.oval(m0, m0, 104, 104, "#f8cb50")
+        s.oval(m0, m0, 78, 78, "#0a2a60", shade=0, light=0)
+        for dx in (-29, 29):
+            s.oval(m0 + dx, m0 - 2, 25, 30, "#fff8ea", line=0, shade=0)
+            s.dot(m0 + dx - 4, m0 + 2, 14, "#1c1226", 18)
+            s.dot(m0 + dx - 9, m0 - 6, 5, "#ffffff")
+        return s.finish(rim=4)
+    m = np.zeros((CELL, CELL), np.float32)
+    if ch == "!":
+        m = np.maximum(s.mask(at([(.36, .12), (.64, .12), (.58, .6), (.42, .6)]))[0], s.mask(ell(*at([(.5, .78)])[0], 27, 27))[0])
+    elif ch == "O":
+        m = s.band(at(ell(.5, .5, .31, .34)), 54)
+    else:
+        for q in strokes(ch):
+            m = np.maximum(m, s.band(at(q), 54))
+    s.paint(s.shift(m, 7, 11), "#0a1f4d", shade=0, light=0)
+    s.paint(m, c, shade=0.34, light=0.3)
+    return s.finish(rim=4)
 
 
-def wordmark():
-    W, H = 2050, 520
-    p = Watercolor(W, H, seed=4412, paper_tone=PAPER_HEX)
-    p.paper()
-    f = font(FONT_DISPLAY, 250)
-    total = sum(f.getlength(c) + 6 for c in "LIGHTS") + 70 + f.getlength("O") + 6 + sum(f.getlength(c) + 6 for c in "UT")
-    x0 = (W - total) / 2
-    tm_l = text_mask(H, W, "LIGHTS", f, (x0, 330), anchor="ls", spacing=6)
-    xo = x0 + sum(f.getlength(c) + 6 for c in "LIGHTS") + 70
-    tm_o = text_mask(H, W, "O", f, (xo, 330), anchor="ls")
-    o_w = f.getlength("O")
-    tm_ut = text_mask(H, W, "UT", f, (xo + o_w + 6, 330), anchor="ls", spacing=6)
-
-    # moon "O": honey halo, cream moon with soft craters, ring keeps the letterform
-    ys, xs = np.nonzero(tm_o > 0.5)
-    cx, cy = xs.mean(), ys.mean()
-    r = (xs.max() - xs.min()) / 2
-    p.glaze(blob(p, cx, cy, r * 1.25, r * 1.25, rough=0.12, soft=28, ragged=0.4), HONEY, 0.55, edge=0.1, gran=0.3)
-    moon = ellipse(p, cx, cy, r * 0.98, r * 0.98, soft=2)
-    p.glaze(p.soften(moon, 1.5, 0.1), MOON_CREAM, 0.9, edge=0.5, gran=0.3)
-    p.glaze(p.soften(moon * (p.XX > cx - r * 0.1) * np.clip((p.XX - cx) / r + 0.4, 0, 1), 6, 0.3), HONEY, 0.5, edge=0.2, gran=0.4)
-    for dx, dy, rr in [(-0.3, -0.25, 0.16), (0.25, 0.2, 0.12), (-0.05, 0.38, 0.08)]:
-        p.glaze(blob(p, cx + dx * r, cy + dy * r, rr * r, rr * r * 0.85, rough=0.25, soft=2), hexc("#d9b87a"), 0.45, edge=0.8)
-    p.glaze(p.soften(np.clip(tm_o - dilate(moon, 0) * 0.0, 0, 1) * (1 - ellipse(p, cx, cy, r * 0.78, r * 0.78, 2)), 1.2, 0.1), LAMP, 0.7, edge=0.6, gran=0.4)
-
-    paint_letters(p, tm_l)
-    paint_letters(p, tm_ut)
-    # warm light spilling from the moon onto neighbouring letters
-    p.glaze(p.soften(np.clip(tm_l + tm_ut, 0, 1), 1.2, 0.1) * np.clip(1 - np.abs(p.XX - cx) / (r * 3.2), 0, 1), LAMP, 0.35, edge=0.2)
-    p.splatter(MOON_BLUE, n=26, box=(60, 60, W - 60, H - 80), size=(1.5, 4.5), strength=0.6)
-    p.splatter(LAMP, n=10, box=(xo - 60, 40, xo + o_w + 60, H - 60), size=(1.5, 3.5), strength=0.6)
-
-    # tagline
-    ft = font(FONT_ROUND, 58)
-    tag = text_mask(H, W, "hide as anything. seek in the dark.", ft, (W / 2, 450), anchor="ms")
-    p.glaze(p.soften(tag, 0.8, 0.05), MOON_BLUE, 0.9, edge=0.3, gran=0.3)
-
-    # paper-cut sticker backing so it reads on the dark key art
-    allm = np.clip(tm_l + tm_ut + moon + tag, 0, 1)
-    back = blur(dilate(allm, 22), 6)
-    back = smoothstep(0.35, 0.6, back + (p.noise(14, 3) - 0.5) * 0.25)
-    im = to_rgb(p).convert("RGBA")
-    a = np.asarray(im).copy()
-    a[..., 3] = (back * 255).astype(np.uint8)
-    out = Image.fromarray(a, "RGBA")
-    out = out.crop(out.getbbox())
-    save(out, "logo.webp", quality=88)
-    save(out, "logo-small.webp", quality=86, size=(600, int(600 * out.size[1] / out.size[0])))
+def line(ims, word, tight=0.8):
+    """assemble letters into one line (paint pixels)"""
+    xs, x = [], 0
+    for i, ch in word:
+        w = WIDTH[ch] * CELL
+        xs.append(x + w / 2 - CELL / 2)
+        x += w * tight + 22
+    A = Image.new("RGBA", (int(x + CELL * 0.4), CELL + 24))
+    for (i, _), px in zip(word, xs):
+        A.alpha_composite(ims[i], (max(0, int(px + CELL * 0.12)), 12 + (-8 if i % 2 else 6)))
+    return A.crop(A.getbbox())
 
 
-def icon_art(S, full_bleed):
-    """moon + lit window mark. full_bleed=True paints a square (maskable PWA); else a round sticker."""
-    p = Watercolor(S, S, seed=9031, paper_tone=PAPER_HEX)
-    p.paper()
-    c = S / 2
-    bg = np.ones((S, S), np.float32) if full_bleed else blob(p, c, c, S * 0.47, S * 0.47, rough=0.05, soft=2, ragged=0.15)
-    p.glaze(bg, MOON_BLUE, 0.9, edge=0.6 if not full_bleed else 0, gran=0.6, variation=0.3)
-    p.glaze(bg * np.clip(1.2 - p.YY / S * 1.4, 0, 1), MIDNIGHT, 0.7, edge=0.0, gran=0.6)
-    # moon (crescent) — lifted back to paper then glazed cream
-    mr = S * 0.26
-    mx, my = c - S * 0.05, c - S * 0.04
-    moon = ellipse(p, mx, my, mr, mr, soft=1.5) * (1 - ellipse(p, mx + mr * 0.45, my - mr * 0.25, mr * 0.85, mr * 0.85, soft=1.5))
-    p.lift(p.soften(moon, 1.2, 0.08), 1.0)
-    p.glaze(p.soften(moon, 1.2, 0.08), MOON_CREAM, 0.9, edge=0.5, gran=0.25)
-    # warm lit window, bottom right
-    wx, wy, ww = c + S * 0.24, c + S * 0.24, S * 0.16
-    win = np.clip(np.minimum(ww / 2 - np.abs(p.XX - wx), ww / 2 - np.abs(p.YY - wy)) / 1.5, 0, 1)
-    glow = blob(p, wx, wy, ww * 1.05, ww * 1.05, soft=14, ragged=0.3) * bg
-    p.lift(glow, 0.55)
-    p.glaze(glow, HONEY, 0.6, edge=0.05)
-    p.lift(win, 1.0)
-    p.glaze(p.soften(win, 1, 0.05), HONEY, 0.95, edge=0.4)
-    p.glaze(p.soften(win * (p.YY > wy), 1, 0.05), LAMP, 0.6, edge=0.4)
-    bar = (np.abs(p.XX - wx) < S * 0.012) | (np.abs(p.YY - wy) < S * 0.012)
-    p.glaze(p.soften((bar * win).astype(np.float32), 0.8, 0.0), MIDNIGHT, 0.85, edge=0)
-    if full_bleed:
-        return to_rgb(p)
-    im = to_rgb(p).convert("RGBA")
-    a = np.asarray(im).copy()
-    a[..., 3] = (np.clip(bg * 1.4, 0, 1) * 255).astype(np.uint8)
-    return Image.fromarray(a, "RGBA")
+def word(text, cols, name, w):
+    """a comic word sticker (BONK! BOO! CAUGHT!) in the same cut-out letters"""
+    ims = [letter(i, ch, cols[i % len(cols)], (-9, 6, -4, 8, -7, 5, -8)[i % 7], False) for i, ch in enumerate(text)]
+    im = line(ims, list(enumerate(text)), 0.74)
+    save(im, name, quality=86, size=(w, int(w * im.height / im.width)))
 
 
-def icons():
-    sticker = icon_art(512, full_bleed=False)
-    save(sticker, "logo-compact.webp", quality=88, size=(256, 256))
-    fav = sticker.resize((64, 64), Image.LANCZOS)
-    save(fav, "favicon.png")
-    fav.save(os.path.join(ROOT, "public", "favicon.ico"), sizes=[(16, 16), (32, 32), (48, 48), (64, 64)])
-    sq = icon_art(512, full_bleed=True)
-    save(sq.quantize(256, dither=Image.FLOYDSTEINBERG), "icon-512.png")
-    save(sq, "icon-192.png", size=(192, 192))
+def app_icon(size=512):
+    s = Sprite(size, size, 77, 1.1)
+    s.shape(soft_corners([(0, 0), (size, 0), (size, size), (0, size)], None, 110), "#0763bd", shade=0, light=0)
+    full = (s.sil > 0.5).astype(np.float32)
+    s.flat(full * (s.YY < 230 + 20 * np.sin(s.XX / 60)), "#0a2a60", edge=1.5)
+    s.flat(full * s.mask([(256, 270), (560, 330), (560, 560), (330, 560)])[0], "#f8cb50", 0.8, edge=1.5)
+    for x, y, r in ((80, 90, 12), (420, 80, 14), (340, 50, 8), (60, 240, 9)):
+        s.flat(s.mask(star_pts(x, y, r))[0], "#fff8ea")
+    c = size / 2
+    s.oval(c, c + 20, 178, 178, "#f8cb50", shade=0.2); s.oval(c, c + 20, 136, 136, "#0a1f4d", shade=0, light=0, line=0)
+    for dx in (-50, 50):
+        s.oval(c + dx, c + 14, 43, 54, "#fff8ea", line=0, shade=0); s.dot(c + dx - 6, c + 22, 25, "#1c1226", 32); s.dot(c + dx - 15, c + 8, 9, "#ffffff")
+    return s.finish(rim=0)
 
 
 if __name__ == "__main__":
-    wordmark()
-    icons()
+    word("BONK!", ["#f8cb50", "#fc9a28"], "word-bonk.webp", 384)
+    word("BOO!", ["#9be8df", "#dffaf5"], "word-boo.webp", 320)
+    word("CAUGHT!", ["#ec3f22", "#f8cb50"], "word-caught.webp", 640)
+    word("HIDE!", ["#f8cb50", "#fbf0d6", "#ef5d8c", "#7cb9ee"], "word-hide.webp", 480)
+    word("SEEK!", ["#ec3f22", "#fbf0d6"], "word-seek.webp", 480)
+    ims = [letter(i) for i in range(9)]
+    A = Image.new("RGBA", (CELL * 9, CELL))
+    for i, im in enumerate(ims):
+        A.paste(im, (i * CELL, 0))
+    save(A, "logo-letters.webp", quality=88, size=(150 * 9, 150))
+    idx = list(enumerate(LETTERS))
+    a, b = line(ims, idx[:6]), line(ims, idx[6:])
+    L = Image.new("RGBA", (a.width, a.height + int(b.height * 0.86)))
+    L.alpha_composite(a, (0, 0)); L.alpha_composite(b, ((a.width - b.width) // 2, int(a.height * 0.86)))
+    save(L, "logo.webp", quality=88, size=(760, int(760 * L.height / L.width)))
+    one = Image.new("RGBA", (a.width + b.width + 70, max(a.height, b.height)))
+    one.alpha_composite(a, (0, 0)); one.alpha_composite(b, (a.width + 70, 0))
+    save(one, "logo-small.webp", quality=86, size=(600, int(600 * one.height / one.width)))
+    ic = app_icon()
+    save(ic.quantize(128), "icon-512.png"); save(ic, "icon-192.png", size=(192, 192)); save(ic, "favicon.png", size=(64, 64))
+    ic.resize((64, 64), Image.LANCZOS).save(os.path.join(ROOT, "public", "favicon.ico"), sizes=[(16, 16), (32, 32), (48, 48)])

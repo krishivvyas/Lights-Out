@@ -5,6 +5,7 @@ import { Store } from "./store";
 import type { Transport } from "../net/transport";
 import type { HouseLayout } from "../../shared/housegen";
 import { buildGrid } from "../../shared/housegen";
+import { DEFAULT_LOOK, parseLook, type Look } from "../../shared/cosmetics";
 import { RULES } from "../../shared/rules";
 import { hasLineOfSight, wallsBetween, type Grid } from "../../shared/grid";
 import type { PropTuple, ServerMsg, View, ViewEvent } from "../../shared/types";
@@ -40,6 +41,7 @@ export class GameController {
   /** seeker prop memory: props seen earlier stay drawn where they were last seen */
   private memory = new Map<string, PropTuple>();
   private colors = new Map<string, number>();
+  private looks = new Map<string, Look>();
   private feedId = 0;
   private predictor = new Predictor();
   private noticeTimer: ReturnType<typeof setTimeout> | undefined;
@@ -104,7 +106,7 @@ export class GameController {
         break;
       case "roster":
         this.voice?.roster(m.roster, m.settings.voice, m.settings.isPublic);
-        for (const r of m.roster) this.colors.set(r.id, r.color);
+        for (const r of m.roster) { this.colors.set(r.id, r.color); this.looks.set(r.id, parseLook(r.look)); }
         this.store.set({ roster: m.roster, host: m.host, settings: m.settings, code: m.code, startsIn: m.startsIn ?? 0 });
         break;
       case "view":
@@ -174,7 +176,7 @@ export class GameController {
     switch (ev.k) {
       case "thunder": this.scene.thunder(); buzz(30); break;
       case "poof": case "unpoof":
-        if (at && visible) this.scene.event(ev.k, ev.x!, ev.y!, mine);
+        if (at && visible) this.scene.event(ev.k, ev.x!, ev.y!, mine, seeker ? undefined : this.look(ev.a).poof); // a seeker can't read who it was from the puff
         if (mine) buzz(15);
         break;
       case "hop":
@@ -187,11 +189,12 @@ export class GameController {
         break;
       case "catch":
         if (at) this.scene.event("catch", ev.x!, ev.y!, mine);
+        if (ev.a) this.scene.act(ev.a, "poke");
         this.scene.addShake(mine ? 0.3 : 0.15);
         if (mine) buzz([30, 30, 60]);
         break;
-      case "bonk": if (at) this.scene.event("bonk", ev.x!, ev.y!, mine); break;
-      case "whiff": if (at && visible) this.scene.event("whiff", ev.x!, ev.y!, mine); break;
+      case "bonk": if (ev.a) this.scene.act(ev.a, "poke"); if (at) this.scene.event("bonk", ev.x!, ev.y!, mine); break;
+      case "whiff": if (ev.a) this.scene.act(ev.a, "poke"); if (at && visible) this.scene.event("whiff", ev.x!, ev.y!, mine); break;
       case "pickup":
         if (at && visible) this.scene.event("pickup", ev.x!, ev.y!, mine);
         if (mine) buzz(25);
@@ -199,6 +202,7 @@ export class GameController {
       case "boo_thump": case "boo_pan": case "boo_giggle":
         // fakes are meant to fool the seeker: it hears them but sees nothing
         if (!seeker && at) this.scene.event("boo", ev.x!, ev.y!, mine);
+        if (!seeker && ev.a) this.scene.act(ev.a, "boo");
         this.scene.addShake(0.12);
         break;
       case "caughtYou": buzz([80, 50, 160]); break;
@@ -217,6 +221,8 @@ export class GameController {
         break;
     }
   }
+
+  private look(id?: string): Look { return (id && this.looks.get(id)) || DEFAULT_LOOK; }
 
   /** Props to draw this frame (seeker uses memory; others see the live list). */
   private propsToDraw(v: View): PropDraw[] {
@@ -284,11 +290,13 @@ export class GameController {
       const ents: EntityDraw[] = [];
       const ahead = this.grid ? this.predictor.step(v, this.grid, mv.x, mv.y, Math.min(0.4, real), now / 1000) : null;
       const walking = mv.x !== 0 || mv.y !== 0;
+      const over = v.phase === "roundEnd" || v.phase === "matchEnd", won = this.store.state.summary?.seekerWon;
       for (let p of v.players) {
         if (p.dis) continue; // drawn as its prop
         if (ahead && p.id === v.you.id) p = { ...p, x: ahead.x, y: ahead.y, moving: walking, dir: walking ? Math.atan2(mv.y, mv.x) : p.dir };
         ents.push({
-          id: p.id, x: p.x, y: p.y, dir: p.dir, color: this.colors.get(p.id) ?? 0, role: p.role,
+          id: p.id, x: p.x, y: p.y, dir: p.dir, color: this.colors.get(p.id) ?? 0, look: this.look(p.id), role: p.role,
+          cheer: over && won !== undefined && (p.role === "seeker") === won && p.role !== "spectator" && (won || p.role === "hider"),
           moving: !!p.moving, caught: p.caught ?? 0, stun: p.stun ?? 0, talk: p.talk ?? 0,
           battery: p.id === v.you.id ? v.you.battery : 100,
           range: p.role === "seeker" ? this.torchReach(p.x, p.y, p.dir, p.id === v.you.id ? v.you.flashRange : RULES.flashlightRange, p.id === v.you.id) : undefined,

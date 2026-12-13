@@ -2,6 +2,7 @@
  * Authoritative simulation (runs on the server AND in the browser as LocalEngine).
  * Clients only send inputs; everything else is decided here. Per-viewer redaction lives in views.ts.
  */
+import { botLook, cleanLook } from "./cosmetics";
 import { generateHouse, buildGrid, type HouseLayout, type HouseSecret } from "./housegen";
 import { bodyOverlapsSolid, moveBody, wallsBetween, isSolid, type Grid, type Vec } from "./grid";
 import { RULES, type Difficulty } from "./rules";
@@ -30,7 +31,8 @@ export interface Player {
   id: string;
   name: string;
   color: number;
-  hat: string;
+  /** outfit code, see shared/cosmetics.ts */
+  look: string;
   bot: boolean;
   difficulty: Difficulty;
   connected: boolean;
@@ -164,14 +166,14 @@ export class Engine {
 
   // ---------------------------------------------------------------- players
 
-  addPlayer(id: string, name: string, opts: { bot?: boolean; difficulty?: Difficulty; color?: number; hat?: string } = {}): Player {
+  addPlayer(id: string, name: string, opts: { bot?: boolean; difficulty?: Difficulty; color?: number; look?: string } = {}): Player {
     const used = new Set([...this.players.values()].map((p) => p.color));
     let color = opts.color ?? 0;
     if (opts.color === undefined || used.has(color)) for (let c = 0; c < COLORS; c++) if (!used.has(c)) { color = c; break; }
     const inRound = this.phase !== "lobby" && this.phase !== "matchEnd";
     const spawn = this.layout.hiderSpawns[this.players.size % this.layout.hiderSpawns.length];
     const p: Player = {
-      id, name, color, hat: opts.hat ?? "", bot: !!opts.bot, difficulty: opts.difficulty ?? this.settings.botDifficulty,
+      id, name, color, look: opts.look ?? (opts.bot ? botLook(name) : cleanLook("")), bot: !!opts.bot, difficulty: opts.difficulty ?? this.settings.botDifficulty,
       connected: true, admin: false, joinOrder: this.joinCounter++,
       role: inRound ? "spectator" : "hider",
       x: spawn.x, y: spawn.y, dir: 0, mx: 0, my: 0, moving: false,
@@ -191,11 +193,11 @@ export class Engine {
   }
 
   /** A human takes over a bot seat (keeps role, position, score). */
-  takeOverBot(botId: string, newId: string, name: string, opts: { color?: number; hat?: string } = {}): Player | null {
+  takeOverBot(botId: string, newId: string, name: string, opts: { color?: number; look?: string } = {}): Player | null {
     const b = this.players.get(botId);
     if (!b || !b.bot) return null;
     this.players.delete(botId);
-    const p: Player = { ...b, id: newId, name, bot: false, brain: null, connected: true, hat: opts.hat ?? "", mx: 0, my: 0, mic: 0 };
+    const p: Player = { ...b, id: newId, name, bot: false, brain: null, connected: true, look: opts.look ?? cleanLook(""), mx: 0, my: 0, mic: 0 };
     if (opts.color !== undefined && ![...this.players.values()].some((q) => q.color === opts.color)) p.color = opts.color;
     this.players.set(newId, p);
     return p;

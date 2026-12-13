@@ -61,13 +61,14 @@ export class Lighting {
   }
 
   /** Point the torches at what the visible seekers are lighting. */
-  syncFlashlights(list: { id: string; obj: THREE.Object3D; dir: number; range: number; battery: number; moving?: boolean }[], time: number) {
+  syncFlashlights(list: { id: string; obj: THREE.Object3D; dir: number; range: number; battery: number; moving?: boolean; tint?: number }[], time: number) {
     for (const t of this.torches) if (t.id && !list.some((f) => f.id === t.id && (t === this.torches[0]) === (f.id === this.shadowOwner))) { t.id = ""; t.light.intensity = 0; }
     for (const f of list) {
       const own = f.id === this.shadowOwner;
       const fl = own ? this.torches[0] : this.torches.find((t, i) => i > 0 && t.id === f.id) ?? this.torches.find((t, i) => i > 0 && !t.id);
       if (!fl) continue;
       if (fl.id !== f.id) { fl.id = f.id; fl.walk = fl.dip = 0; }
+      if (f.tint !== undefined) fl.light.color.setHex(f.tint);
       const p = f.obj.position;
       // the torch bobs with the walk and breathes a little when standing
       fl.walk += ((f.moving ? 1 : 0) - fl.walk) * 0.15;

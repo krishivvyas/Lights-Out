@@ -10,24 +10,24 @@ export const WALL_HEIGHT = 2.4;
 export const WALL_LOW = 0.25;
 
 const FLOOR_COLORS: Record<RoomType, number> = {
-  living: 0xc79a6b,
-  kitchen: 0xb9c2b0,
-  bedroom: 0xb08870,
-  bathroom: 0x9cc0c8,
-  study: 0xa98463,
-  store: 0x9a9286,
-  hallway: 0xbfa383,
-  balcony: 0x9fa89a,
+  living: 0xf3c08a,
+  kitchen: 0xffeec2,
+  bedroom: 0xeab58f,
+  bathroom: 0xc4eaf5,
+  study: 0xe3a873,
+  store: 0xe2c392,
+  hallway: 0xf7d6a6,
+  balcony: 0xd3ecc9,
 };
 const WALL_COLORS: Record<RoomType, number> = {
-  living: 0xe9c9a3,
-  kitchen: 0xd7e3c4,
-  bedroom: 0xc9b8de,
-  bathroom: 0xbfe0e6,
-  study: 0xe6d3a8,
-  store: 0xcfc6b8,
-  hallway: 0xead7bd,
-  balcony: 0xd4dccb,
+  living: 0xff9c7c,
+  kitchen: 0x74d2c6,
+  bedroom: 0xfbb3cf,
+  bathroom: 0x8fcbf6,
+  study: 0xfcd973,
+  store: 0xc3acf0,
+  hallway: 0xffdfb8,
+  balcony: 0xa0d9a2,
 };
 
 export interface WallInstance {
@@ -42,7 +42,7 @@ const DECOR_INDEX: Record<string, number> = { wall_clock: 0, calendar: 1, photo_
 
 const texCache = new Map<string, THREE.Texture>();
 const loader = new THREE.TextureLoader();
-/** Painted watercolour textures from public/art (see art/STYLE.md). Cached for the page's lifetime. */
+/** Painted picture-book textures from public/art (see art/STYLE.md). Cached for the page's lifetime. */
 function tex(name: string, repeat = true): THREE.Texture {
   let t = texCache.get(name);
   if (!t) {
@@ -120,7 +120,7 @@ export function buildHouse(L: HouseLayout): HouseMeshes {
     g.rotateX(-Math.PI / 2);
     const uv = g.attributes.uv as THREE.BufferAttribute;
     for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * (L.w + pad * 2) / 3, uv.getY(k) * (L.h + pad * 2) / 3);
-    const mat = new THREE.MeshLambertMaterial({ color: 0x3f5a4a, map: tex("tex-grass.webp") });
+    const mat = new THREE.MeshLambertMaterial({ color: 0x93cf98, map: tex("tex-grass.webp") });
     const ground = new THREE.Mesh(g, mat);
     ground.position.set(L.w / 2, -0.02, L.h / 2);
     ground.receiveShadow = true;
@@ -151,7 +151,7 @@ export function buildHouse(L: HouseLayout): HouseMeshes {
     for (let x = 0; x < L.w; x++) {
       if (L.tiles[y * L.w + x] !== T_WALL) continue;
       // colour from an adjacent room
-      let color = 0xd9c7ae;
+      let color = 0xf27a5c;
       for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
         const nx = x + dx, ny = y + dy;
         if (nx < 0 || ny < 0 || nx >= L.w || ny >= L.h) continue;
@@ -205,7 +205,7 @@ export function buildHouse(L: HouseLayout): HouseMeshes {
   // the seeker's closet: a rug-sized painted mark in front of the door they start behind
   {
     const c = L.closet;
-    const g = colorGeometry(new THREE.BoxGeometry(0.94, 0.04, 0.94), 0x6b4a33);
+    const g = colorGeometry(new THREE.BoxGeometry(0.94, 0.04, 0.94), 0x8a3d22);
     g.translate(c.x + 0.5, 0.02, c.y + 0.5);
     const mat = new THREE.Mesh(g, vcMat);
     mat.receiveShadow = true;
@@ -224,11 +224,9 @@ export function buildHouse(L: HouseLayout): HouseMeshes {
     group.add(obj);
     features.push({ obj, wall: wallIndex.get(f.x + "," + f.y) ?? -1 });
   };
-  const winMat = new THREE.MeshBasicMaterial({ color: 0x9fc4ff, transparent: true, opacity: 0.85 });
-  const winGeo = new THREE.PlaneGeometry(0.7, 0.9);
-  const frameGeo = new THREE.PlaneGeometry(0.82, 1.02);
-  const frameMat = new THREE.MeshLambertMaterial({ color: 0xf3ead6 });
-  disposables.push(winMat, winGeo, frameGeo, frameMat);
+  const winMat = new THREE.MeshBasicMaterial({ map: tex("window.webp", false), color: 0xd8dcff, alphaTest: 0.5 });
+  const winGeo = new THREE.PlaneGeometry(0.86, 1.07);
+  disposables.push(winMat, winGeo);
   // curtains (hinged at the rail, sway in the draught) + a soft moonlight shaft falling into the room
   const curtainGeo = new THREE.PlaneGeometry(0.3, 1.08, 1, 4);
   curtainGeo.translate(0, -0.54, 0);
@@ -238,7 +236,7 @@ export function buildHouse(L: HouseLayout): HouseMeshes {
     for (let i = 0; i < pos.count; i++) pos.setZ(i, Math.sin(pos.getX(i) * 30) * 0.015);
     curtainGeo.computeVertexNormals();
   }
-  const curtainMats = [0xd9573f, 0x86a883, 0xf6cf7a, 0x8b9bd6, 0xe07a9a].map((c) => new THREE.MeshLambertMaterial({ color: c, side: THREE.DoubleSide }));
+  const curtainMats = [0xec3f22, 0x12b0a2, 0xf8cb50, 0x2590ee, 0xef5d8c].map((c) => new THREE.MeshLambertMaterial({ color: c, side: THREE.DoubleSide }));
   const shaftGeo = new THREE.BufferGeometry();
   shaftGeo.setAttribute("position", new THREE.Float32BufferAttribute([-0.34, 0.4, 0.06, 0.34, 0.4, 0.06, -0.55, -1.38, 2.1, 0.55, -1.38, 2.1], 3));
   shaftGeo.setAttribute("uv", new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 1, 1], 2));
@@ -248,10 +246,7 @@ export function buildHouse(L: HouseLayout): HouseMeshes {
   const curtains: HouseMeshes["curtains"] = [];
   L.windows.forEach((w, wi) => {
     const g = new THREE.Group();
-    const frame = new THREE.Mesh(frameGeo, frameMat);
-    const pane = new THREE.Mesh(winGeo, winMat);
-    pane.position.z = 0.005;
-    g.add(frame, pane);
+    g.add(new THREE.Mesh(winGeo, winMat));
     const cm = curtainMats[(w.x * 7 + w.y * 3) % curtainMats.length];
     for (const side of [-1, 1]) {
       const pivot = new THREE.Group();
@@ -276,7 +271,7 @@ export function buildHouse(L: HouseLayout): HouseMeshes {
   bladeGeo.translate(0.33, 0, 0);
   disposables.push(hubGeo, rodGeo, bladeGeo);
   L.fans.forEach((f, i) => {
-    const mat = new THREE.MeshLambertMaterial({ color: 0xe9e2d0, transparent: true, opacity: 0.6, depthWrite: false });
+    const mat = new THREE.MeshLambertMaterial({ color: 0xfff0cf, transparent: true, opacity: 0.6, depthWrite: false });
     disposables.push(mat);
     const g = new THREE.Group();
     g.position.set(f.x + 0.5, WALL_HEIGHT - 0.05, f.y + 0.5);

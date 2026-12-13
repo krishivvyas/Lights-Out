@@ -2,7 +2,9 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import type { GameController } from "../game/controller";
 import { PROP_BY_ID } from "../../shared/props";
 import { RULES } from "../../shared/rules";
-import { ART, EMOTE_ART } from "./art";
+import { ART, EMOTE_ART, WORD_ART } from "./art";
+import { XpPanel } from "./Progress";
+import { KidSprite, PropSprite } from "./Sprites";
 import { EMOTES, MODIFIER_NAMES, type RosterEntry, type View } from "../../shared/types";
 import { S } from "./strings";
 import NoisePanel from "./NoisePanel";
@@ -26,6 +28,7 @@ export default function Hud({ ctl, onHome, onPlayAgain }: { ctl: GameController;
   if (!v || v.phase === "lobby") return null;
   const name = (id: string) => st.roster.find((r) => r.id === id)?.name ?? "?";
   const you = v.you;
+  const meR = st.roster.find((r) => r.id === st.you);
   const inRound = v.phase === "reveal" || v.phase === "hide" || v.phase === "seek";
 
   return (
@@ -39,17 +42,17 @@ export default function Hud({ ctl, onHome, onPlayAgain }: { ctl: GameController;
           </div>
           <div className="feed-list flex flex-col gap-1">
             {st.feed.map((f) => (
-              <div key={f.id} className="feed-item rounded-xl bg-black/60 px-3 py-1 text-sm">{f.text}</div>
+              <div key={f.id} className="feed-item">{f.text}</div>
             ))}
           </div>
         </div>
         {inRound && (
           <div className="flex flex-col items-center">
-            <div className={`timer rounded-2xl bg-black/60 px-5 py-1 text-center ${v.phase === "seek" && v.timeLeft <= 10 ? "timer-pulse text-red-300" : ""}`}>
-              <div className="text-[11px] uppercase tracking-widest text-amber-200/80">{S.phase[v.phase]} · {S.round(v.round, v.totalRounds)}</div>
-              <div className="font-mono text-3xl font-black">{fmt(v.timeLeft)}</div>
+            <div className={`timer ${v.phase === "seek" && v.timeLeft <= 10 ? "timer-pulse is-late" : ""}`}>
+              <div className="text-[11px] uppercase tracking-widest opacity-80">{S.phase[v.phase]} · {S.round(v.round, v.totalRounds)}</div>
+              <div className="timer-num">{fmt(v.timeLeft)}</div>
             </div>
-            {v.modifier !== "none" && <div className="mt-1 rounded-full bg-indigo-900/80 px-3 py-0.5 text-xs">{MODIFIER_NAMES[v.modifier]}</div>}
+            {v.modifier !== "none" && <div className="twist">{MODIFIER_NAMES[v.modifier]}</div>}
           </div>
         )}
         <div className="flex flex-col items-end gap-2">
@@ -59,7 +62,7 @@ export default function Hud({ ctl, onHome, onPlayAgain }: { ctl: GameController;
         </div>
       </div>
 
-      {st.notice && <div role="status" className="absolute inset-x-0 top-36 z-20 mx-auto w-fit max-w-[90vw] rounded-full bg-amber-200 px-4 py-2 text-center text-sm font-black text-[#2a2140]">{st.notice}</div>}
+      {st.notice && <div role="status" className="absolute inset-x-0 top-36 z-20 mx-auto w-fit max-w-[90vw] paper notice-pop px-4 py-2 text-center text-sm font-black">{st.notice}</div>}
 
       {/* role hint */}
       {v.phase === "seek" && you.role === "ghost" && you.caught <= 0 && <Hint text={S.youreGhost} />}
@@ -67,9 +70,13 @@ export default function Hud({ ctl, onHome, onPlayAgain }: { ctl: GameController;
 
       {/* closet blackout for the seeker during HIDE */}
       {you.role === "seeker" && v.phase === "hide" && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/95">
-          <div className="text-xl text-blue-100/80">{S.closet}</div>
-          <div className="mt-3 font-mono text-7xl font-black text-amber-200">{Math.ceil(v.timeLeft)}</div>
+        <div className="closet absolute inset-0">
+          <div className="closet-doors" aria-hidden><i /><i /></div>
+          <div className="relative flex flex-col items-center">
+            <div className="text-lg font-black">{S.closet}</div>
+            <div key={Math.ceil(v.timeLeft)} className="closet-num">{Math.ceil(v.timeLeft)}</div>
+            <KidSprite color={meR?.color ?? 0} look={meR?.look} clip="sleepy" h={170} />
+          </div>
         </div>
       )}
 
@@ -90,21 +97,24 @@ export default function Hud({ ctl, onHome, onPlayAgain }: { ctl: GameController;
 
       {/* you got caught: a big comic splash while the "!" plays */}
       {you.role === "ghost" && you.caught > 0 && (
-        <div className="caught-splash absolute inset-x-0 top-[30%] text-center text-6xl font-black tracking-wide text-[#d9573f]">{S.caught}</div>
+        <div className="caught-splash absolute inset-x-0 top-[26%]"><img src={WORD_ART.caught.src} alt={S.caught} className="mx-auto w-[min(86vw,560px)]" draggable={false} /></div>
       )}
 
       {(board || v.phase === "roundEnd") && v.phase !== "matchEnd" && <Scoreboard ctl={ctl} roster={st.roster} you={you.id} />}
       {v.phase === "roundEnd" && st.summary && (
-        <div className="absolute inset-x-0 top-[18%] mx-auto w-[min(92vw,520px)] rounded-3xl bg-[#1b2246]/95 p-5 text-center shadow-2xl panel-pop">
-          <div className="text-2xl font-black text-amber-200">{st.summary.seekerWon ? S.seekerWins : S.hidersWin}</div>
-          <div className="mt-2 text-sm text-blue-100/80">{S.funniest}: {st.summary.funny}</div>
+        <div className="absolute inset-x-0 top-[18%] mx-auto panel w-[min(92vw,520px)] p-5 text-center panel-pop">
+          <div className="cheer-row">
+            {(st.summary.seekerWon ? st.summary.seekerIds : st.summary.survivors.map((x) => x.id)).slice(0, 5).map((id, i) => { const p = st.roster.find((x) => x.id === id); return p && <KidSprite key={id} color={p.color} look={p.look} clip="cheer" offset={i * 2} h={96} />; })}
+          </div>
+          <div className="text-2xl font-black text-[var(--mustard)]">{st.summary.seekerWon ? S.seekerWins : S.hidersWin}</div>
+          <div className="mt-2 text-sm opacity-85">{S.funniest}: {st.summary.funny}</div>
           {st.summary.catches.length > 0 && (
             <div className="mt-2 text-sm">{st.summary.catches.map((c) => `🔦 ${name(c.hider)}${c.prop ? " (" + PROP_BY_ID[c.prop].name + ")" : ""}`).join(" · ")}</div>
           )}
           {st.summary.survivors.length > 0 && (
-            <div className="mt-1 text-sm text-emerald-200">🫣 {st.summary.survivors.map((s) => `${name(s.id)}${s.prop ? " as " + PROP_BY_ID[s.prop].emoji : ""}`).join(" · ")}</div>
+            <div className="mt-1 text-sm text-[#9ff0c0]">🫣 {st.summary.survivors.map((s) => `${name(s.id)}${s.prop ? " as " + PROP_BY_ID[s.prop].emoji : ""}`).join(" · ")}</div>
           )}
-          {st.summary.nextSeeker && <div className="mt-3 text-sm text-amber-100">{S.nextSeeker}: <b>{name(st.summary.nextSeeker)}</b> 🔦</div>}
+          {st.summary.nextSeeker && <div className="mt-3 text-sm text-[var(--cream)]">{S.nextSeeker}: <b>{name(st.summary.nextSeeker)}</b> 🔦</div>}
         </div>
       )}
       {v.phase === "matchEnd" && <Results ctl={ctl} roster={st.roster} onHome={onHome} onPlayAgain={onPlayAgain} />}
@@ -118,30 +128,37 @@ function fmt(t: number) {
 }
 
 function Hint({ text }: { text: string }) {
-  return <div className="absolute inset-x-0 top-24 mx-auto w-fit max-w-[90vw] rounded-xl bg-black/55 px-4 py-2 text-center text-sm">{text}</div>;
+  return <div className="absolute inset-x-0 top-24 hint mx-auto">{text}</div>;
 }
 
 function BatteryBar({ battery }: { battery: number }) {
   const pct = Math.max(0, Math.min(100, (battery / RULES.batterySeconds) * 100));
-  const color = pct > 50 ? "bg-lime-300" : pct > 20 ? "bg-amber-300" : "bg-red-400";
+  const color = pct > 50 ? "bg-[#6fd08a]" : pct > 20 ? "bg-[var(--mustard)]" : "bg-[#ff6a4a] batt-low";
   return (
-    <div className="w-36 rounded-xl bg-black/60 px-2 py-1" aria-label="battery">
-      <div className="flex justify-between text-[11px]"><span>🔋 {S.battery}</span><span>{Math.round(pct)}%</span></div>
+    <div className="chip w-36 px-2 py-1" aria-label="battery">
+      <div className="flex justify-between text-[11px]"><span className="flex items-center gap-1"><img src={ART.icon("battery")} alt="" className="h-4 w-4" draggable={false} />{S.battery}</span><span>{Math.round(pct)}%</span></div>
       <div className="mt-1 h-2.5 overflow-hidden rounded-full bg-white/15"><div className={`h-full ${color} transition-all`} style={{ width: pct + "%" }} /></div>
     </div>
   );
 }
 
+/** The role reveal: a painted card tumbles in, shows its back, and flips. */
 function RoleCard({ role, modifier }: { role: string; modifier: string }) {
-  const seeker = role === "seeker";
+  const seeker = role === "seeker", w = seeker ? WORD_ART.seek : WORD_ART.hide;
   return (
-    <div className="absolute inset-0 flex items-center justify-center bg-black/40">
-      <div className={`role-card rounded-3xl px-10 py-8 text-center shadow-2xl ${seeker ? "bg-amber-300 text-[#1b1630]" : "bg-[#2b3a7a] text-white"}`}>
-        {role === "spectator" ? <div className="text-6xl">👀</div> : <img src={ART.role(seeker ? "seeker" : role === "ghost" ? "ghost" : "hider")} alt="" className="mx-auto h-44 w-auto drop-shadow-lg" draggable={false} />}
-        <div className="mt-2 text-4xl font-black tracking-wide">{seeker ? S.youAreSeeker : role === "spectator" ? "WATCHING" : S.hide}</div>
-        <div className="mt-2 text-sm opacity-80">{seeker ? S.seekerHint : S.hiderHint}</div>
-        {modifier && <div className="mt-3 rounded-full bg-black/25 px-3 py-1 text-sm font-bold">{modifier}</div>}
-      </div>
+    <div className="absolute inset-0 flex flex-col items-center justify-center overlay">
+      {role === "spectator" ? (
+        <div className="panel panel-pop p-8 text-center"><KidSprite color={6} clip="ghost" h={150} className="mx-auto" /><div className="text-2xl font-black">{S.spectating}</div></div>
+      ) : (
+        <div className="role-flip">
+          <div className="role-face role-back"><img src={ART.icon("star")} alt="" draggable={false} /></div>
+          <div className={`role-face role-card ${seeker ? "is-seeker" : ""}`}>
+            <img src={ART.role(seeker ? "seeker" : "hider")} alt="" className="role-art" draggable={false} />
+            <img src={w.src} alt={seeker ? S.youAreSeeker : S.hide} className="role-word" draggable={false} />
+          </div>
+        </div>
+      )}
+      <div className="role-tip paper">{seeker ? S.seekerHint : S.hiderHint}{modifier && <div className="mt-1 text-[var(--red)]">{modifier}</div>}</div>
     </div>
   );
 }
@@ -157,7 +174,7 @@ function Actions({ ctl, v }: { ctl: GameController; v: View }) {
       second = { label: S.hop, icon: ART.icon("hop"), cd: you.hopCd, max: RULES.hopCooldown };
     } else {
       const def = you.nextDis ? PROP_BY_ID[you.nextDis] : null;
-      main = { label: def ? S.become(def.name) : "…", icon: def?.emoji ?? "❔", disabled: !def };
+      main = { label: def ? S.become(def.name) : "…", icon: you.nextDis ? "prop:" + you.nextDis : "❔", disabled: !def };
     }
   } else if (you.role === "seeker") {
     main = { label: S.poke, icon: ART.icon("poke"), disabled: you.stun > 0 };
@@ -211,6 +228,7 @@ function Actions({ ctl, v }: { ctl: GameController; v: View }) {
 
 /** An action icon: a painted sticker path, or an emoji (the next prop's emoji tells hiders what they'll become). */
 function Icon({ src, size, text }: { src: string; size: string; text: string }) {
+  if (src.startsWith("prop:")) { const kind = src.slice(5); return <span className="act-icon next-prop" key={kind}><PropSprite kind={kind} scale={46 / Math.max(0.6, PROP_BY_ID[kind].height)} /></span>; }
   return src.startsWith("/") ? <img src={src} alt="" className={`act-icon ${size}`} draggable={false} /> : <span className={text}>{src}</span>;
 }
 
@@ -219,7 +237,7 @@ function CooldownRing({ frac }: { frac: number }) {
   const r = 34, c = 2 * Math.PI * r;
   return (
     <svg className="pointer-events-none absolute inset-0" viewBox="0 0 76 76">
-      <circle cx="38" cy="38" r={r} fill="none" stroke="rgba(0,0,0,.55)" strokeWidth="6" strokeDasharray={`${c * frac} ${c}`} transform="rotate(-90 38 38)" />
+      <circle cx="38" cy="38" r={r} fill="none" stroke="#0a1f4d" strokeWidth="6" strokeDasharray={`${c * frac} ${c}`} transform="rotate(-90 38 38)" />
     </svg>
   );
 }
@@ -227,9 +245,9 @@ function CooldownRing({ frac }: { frac: number }) {
 function Scoreboard({ ctl, roster, you }: { ctl: GameController; roster: RosterEntry[]; you: string }) {
   const rows = roster.slice().sort((a, b) => b.score - a.score);
   return (
-    <div className="pointer-events-auto absolute right-3 top-28 z-20 w-72 rounded-2xl bg-black/70 p-3 text-sm">
+    <div className="pointer-events-auto panel absolute right-3 top-28 z-20 w-72 p-3 text-sm">
       {rows.map((r) => (
-        <div key={r.id} className={`flex items-center justify-between gap-2 py-0.5 ${r.id === you ? "text-amber-200" : ""}`}>
+        <div key={r.id} className={`flex items-center justify-between gap-2 py-0.5 ${r.id === you ? "text-[var(--mustard)]" : ""}`}>
           <span className="truncate">{ROLE_ICON[r.role]} {r.name} {r.bot && <span className="text-[10px] opacity-70">🤖</span>}{r.admin && " 🛡️"}</span>
           <span className="flex items-center gap-1"><PeerTools ctl={ctl} r={r} you={you} /><span className="font-mono">{r.score}</span></span>
         </div>
@@ -257,13 +275,27 @@ function Results({ ctl, roster, onHome, onPlayAgain }: { ctl: GameController; ro
   const name = (id: string) => roster.find((r) => r.id === id)?.name ?? "?";
   if (!m) return null;
   return (
-    <div className="pointer-events-auto absolute inset-0 flex items-center justify-center bg-black/60 p-3">
+    <div className="pointer-events-auto absolute inset-0 flex items-center justify-center overlay p-3">
       <Confetti />
-      <div className="max-h-full w-[min(94vw,640px)] overflow-auto rounded-3xl bg-[#1b2246] p-5 text-center shadow-2xl panel-pop">
-        <div className="flex items-center justify-center gap-2 text-3xl font-black text-amber-200"><img src={ART.icon("crown")} alt="" className="h-12 w-12" /> {name(m.final[0]?.id ?? "")} wins!</div>
-        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+      <div className="panel results max-h-full w-[min(94vw,680px)] overflow-auto p-5 text-center panel-pop">
+        <div className="podium">
+          {[1, 0, 2].map((i) => {
+            const p = roster.find((r) => r.id === m.final[i]?.id);
+            return p && (
+              <div key={i} className={`podium-spot is-${i + 1}`}>
+                {i === 0 && <img src={ART.icon("crown")} alt="" className="podium-crown" draggable={false} />}
+                <KidSprite color={p.color} look={p.look} clip={i === 0 ? "cheer" : i === 1 ? "laugh" : "wave"} offset={i * 3} h={i === 0 ? 136 : 112} />
+                <div className="podium-block"><b>{i + 1}</b><span className="truncate">{p.name}</span></div>
+              </div>
+            );
+          })}
+        </div>
+        <div className="mt-2 text-2xl font-black text-[var(--mustard)]">{S.winner(name(m.final[0]?.id ?? ""))}</div>
+        <XpPanel onWear={(look) => ctl.transport.send({ t: "look", look })} />
+        <div className="mt-3 flex flex-wrap gap-x-5 gap-y-3">
+        <div className="grid flex-1 grid-cols-2 content-start gap-2">
           {m.awards.map((a, i) => (
-            <div key={a.id} className="sticker rounded-2xl bg-amber-100 p-2 text-[#2a2140]" style={{ animationDelay: `${0.2 + i * 0.25}s` }}>
+            <div key={a.id} className="sticker paper p-2" style={{ animationDelay: `${0.2 + i * 0.25}s` }}>
               <img src={ART.award(a.id)} alt="" className="mx-auto h-16 w-16" draggable={false} />
               <div className="text-sm font-black">{a.title}</div>
               <div className="text-xs">{name(a.playerId)}</div>
@@ -271,15 +303,16 @@ function Results({ ctl, roster, onHome, onPlayAgain }: { ctl: GameController; ro
             </div>
           ))}
         </div>
-        <div className="mt-4 text-left text-sm">
-          <div className="mb-1 text-xs uppercase tracking-widest text-blue-200/70">{S.finalScores}</div>
+        <div className="min-w-52 flex-1 text-left text-sm">
+          <div className="mb-1 text-xs font-bold opacity-70">{S.finalScores}</div>
           {m.final.map((f, i) => (
-            <div key={f.id} className={`flex justify-between ${f.id === st.you ? "text-amber-200" : ""}`}><span>{i + 1}. {name(f.id)}</span><span className="font-mono">{f.score}</span></div>
+            <div key={f.id} className={`flex justify-between ${f.id === st.you ? "text-[var(--mustard)]" : ""}`}><span>{i + 1}. {name(f.id)}</span><span className="font-mono">{f.score}</span></div>
           ))}
         </div>
-        <div className="mt-5 flex flex-wrap justify-center gap-3">
-          <button className="menu-btn bg-amber-400 text-[#1b1630]" onClick={onPlayAgain}>{S.playAgain}</button>
-          <button className="menu-btn bg-white/15" onClick={onHome}>{S.home}</button>
+        </div>
+        <div className="mt-4 flex flex-wrap justify-center gap-3">
+          <button className="menu-btn btn-yellow" onClick={onPlayAgain}>{S.playAgain}</button>
+          <button className="menu-btn btn-night" onClick={onHome}>{S.home}</button>
         </div>
       </div>
     </div>
@@ -295,7 +328,7 @@ function Confetti({ n = 48 }: { n?: number }) {
       delay: Math.random() * 0.25,
       dur: 1.6 + Math.random() * 1.2,
       rot: (Math.random() - 0.5) * 1080,
-      color: ["#d9573f", "#f6cf7a", "#86a883", "#8b9bd6", "#e07a9a", "#7fd1c7"][i % 6],
+      color: ["#ec3f22", "#f8cb50", "#12b0a2", "#2590ee", "#ef5d8c", "#fbf0d6"][i % 6],
       w: 6 + Math.random() * 6,
     })),
   );

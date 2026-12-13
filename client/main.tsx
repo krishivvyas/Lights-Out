@@ -3,6 +3,10 @@ import { createRoot } from "react-dom/client";
 import App from "./App";
 import "./index.css";
 
+// offline Practice + "Add to Home Screen" (production only: in development it would serve stale files)
+if (import.meta.env.PROD && "serviceWorker" in navigator)
+  addEventListener("load", () => void navigator.serviceWorker.register("/sw.js").catch(() => { /* private mode etc. */ }));
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <App />

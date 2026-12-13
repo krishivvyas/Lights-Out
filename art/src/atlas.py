@@ -1,6 +1,6 @@
 """Shelf-pack trimmed sprites into one atlas and record where they are (client/game/<name>.json)."""
 import json
-from painter import *  # noqa: F401,F403
+from grain import *  # noqa: F401,F403
 
 GAME = os.path.join(ROOT, "client", "game")
 
@@ -24,7 +24,7 @@ def pack(items, width, pad=4):
         x += w + pad
         row = max(row, h)
     H = y + row + pad
-    A = Image.new("RGBA", (width, H), (237, 227, 204, 0))
+    A = Image.new("RGBA", (width, H), (36, 26, 58, 0))
     for k, (x, y, w, h) in at.items():
         A.paste(items[k], (x, y))
     return A, at

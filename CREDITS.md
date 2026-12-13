@@ -2,7 +2,7 @@
 
 **LIGHTS OUT** — made with 💖 by LaughingHermit.
 
-All art is original, painted in code with the claude-drawing skill (watercolour library; sources in `art/src/`). Characters, props and furniture are painted cut-out sprites from the same scripts; the house is 3D geometry built in code. All music and sound effects are synthesized in code.
+All art is original, painted in code with the claude-drawing skill (Grainy Picture Book brushes; sources in `art/src/`). Characters, props and furniture are painted cut-out sprites from the same scripts; the house is 3D geometry built in code. All music and sound effects are synthesized in code.
 
 The wordmark and the text baked into icons/loading cards were rendered at build time with the Windows system fonts Georgia Bold and Comic Sans MS Bold; no font files are shipped with the game.
 

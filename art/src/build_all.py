@@ -1,11 +1,13 @@
-"""Rebuild every LIGHTS OUT art asset into public/art/ (about 8 minutes)."""
-import runpy, os, time
+"""Rebuild every LIGHTS OUT picture into public/art/ (a few minutes; each script runs in its own process)."""
+import os, subprocess, sys, time
 here = os.path.dirname(os.path.abspath(__file__))
-os.chdir(here)
-for script in ["logo.py", "textures.py", "portraits.py", "icons.py", "keyart.py", "sprites_kid.py", "sprites_props.py", "sprites_furniture.py"]:
-    t = time.time()
-    print(f"== {script}")
-    runpy.run_path(os.path.join(here, script), run_name="__main__")
-    print(f"   ({time.time() - t:.1f}s)")
-total = sum(os.path.getsize(os.path.join(here, "..", "..", "public", "art", f)) for f in os.listdir(os.path.join(here, "..", "..", "public", "art")))
-print(f"public/art total: {total / 1024 / 1024:.2f} MB")
+env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
+t = time.time()
+# logo first: the share card in keyart.py uses it
+for batch in (["logo.py", "textures.py", "hats.py"], ["icons.py", "sprites_props.py"], ["keyart.py", "sprites_furniture.py"], ["sprites_kid.py"]):
+    jobs = [(s, subprocess.Popen([sys.executable, s], cwd=here, env=env)) for s in batch]
+    for s, j in jobs:
+        if j.wait():
+            sys.exit(f"{s} failed")
+out = os.path.join(here, "..", "..", "public", "art")
+print(f"public/art total: {sum(os.path.getsize(os.path.join(out, f)) for f in os.listdir(out)) / 1024 / 1024:.2f} MB, {time.time() - t:.0f}s")

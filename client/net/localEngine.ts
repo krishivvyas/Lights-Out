@@ -10,7 +10,7 @@ export interface LocalOptions {
   seed?: number;
   name: string;
   color?: number;
-  hat?: string;
+  look?: string;
   bots?: number;
   difficulty?: Difficulty;
   settings?: Partial<MatchSettings>;
@@ -40,7 +40,7 @@ export class LocalTransport implements Transport {
       onPhase: () => this.roster(),
       log: (m) => console.info(m),
     });
-    const me = this.engine.addPlayer(this.you, opts.name, { color: opts.color, hat: opts.hat });
+    const me = this.engine.addPlayer(this.you, opts.name, { color: opts.color, look: opts.look });
     me.admin = true; // offline admin unlocks freely
     const nBots = opts.bots ?? 5;
     for (let i = 0; i < nBots; i++) this.engine.addPlayer("bot" + i, this.freeName(), { bot: true, difficulty: settings.botDifficulty });
@@ -59,7 +59,7 @@ export class LocalTransport implements Transport {
 
   private roster() {
     const roster: RosterEntry[] = [...this.engine.players.values()].map((p) => ({
-      id: p.id, name: p.name, color: p.color, hat: p.hat, bot: p.bot, difficulty: p.bot ? p.difficulty : undefined,
+      id: p.id, name: p.name, color: p.color, look: p.look, bot: p.bot, difficulty: p.bot ? p.difficulty : undefined,
       role: p.role, score: p.score, connected: true, admin: p.admin, host: p.id === this.you,
     }));
     this.em.emit({ t: "roster", roster, host: this.you, settings: this.engine.settings, phase: this.engine.phase, code: "SOLO" });
@@ -88,6 +88,11 @@ export class LocalTransport implements Transport {
       case "start":
         if (e.phase === "lobby" || e.phase === "matchEnd") e.startMatch();
         break;
+      case "look": {
+        const me = e.players.get(this.you);
+        if (me) { me.look = m.look; this.roster(); }
+        break;
+      }
       case "playAgain":
         e.startMatch();
         break;

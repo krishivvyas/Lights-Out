@@ -1,10 +1,12 @@
-/** Guest profile on this device: nickname, colour, and the private key that lets this browser take its seat back. */
+/** Guest profile on this device: nickname, colour, outfit, and the private key that lets this browser take its seat back. */
+import { cleanLook } from "../../shared/cosmetics";
 import { cleanName } from "../../shared/types";
 
 const ADJ = ["Sleepy", "Sneaky", "Wobbly", "Giggly", "Tiptoe", "Crunchy", "Fuzzy", "Jolly", "Squeaky", "Dizzy"];
 const NOUN = ["Almirah", "Cushion", "Kettle", "Pillow", "Samosa", "Teapot", "Blanket", "Lantern", "Slipper", "Laddu"];
 
-export interface Profile { name: string; color: number }
+/** `look` is an outfit code, see shared/cosmetics.ts */
+export interface Profile { name: string; color: number; look: string }
 
 const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 export function randomName(): string {
@@ -19,9 +21,9 @@ export function getProfile(): Profile {
   if (cached) return cached;
   try {
     const p = JSON.parse(read("lo.profile") ?? "null") as Profile | null;
-    if (p && cleanName(p.name)) return (cached = { name: p.name, color: Number.isInteger(p.color) ? p.color & 7 : 0 });
+    if (p && cleanName(p.name)) return (cached = { name: p.name, color: Number.isInteger(p.color) ? p.color & 7 : 0, look: cleanLook(p.look) });
   } catch { /* broken entry: start over */ }
-  saveProfile({ name: randomName(), color: Math.floor(Math.random() * 8) });
+  saveProfile({ name: randomName(), color: Math.floor(Math.random() * 8), look: cleanLook("") });
   return cached!;
 }
 export function saveProfile(p: Profile) { cached = p; write("lo.profile", JSON.stringify(p)); }

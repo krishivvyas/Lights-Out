@@ -22,7 +22,7 @@ export function randomCode(): string {
 }
 
 export interface RoomRequest { code: string; create?: boolean; pub?: boolean }
-export interface OnlineOptions extends RoomRequest { name: string; color: number; key: string }
+export interface OnlineOptions extends RoomRequest { name: string; color: number; look: string; key: string }
 
 /** give up on the first connection after this long and offer Practice */
 const UNREACHABLE = 9000;
@@ -43,7 +43,7 @@ export class NetTransport implements Transport {
     this.ws = new PartySocket({ host: SERVER_HOST, party: "room", room: o.code, maxReconnectionDelay: 4000, minReconnectionDelay: 400, maxEnqueuedMessages: 0 });
     this.ws.addEventListener("open", () => {
       // after the first welcome the room must still exist: never re-create it on a reconnect
-      this.raw({ t: "hello", name: o.name, color: o.color, key: o.key, create: !!o.create && !this.you, pub: !!o.pub && !this.you });
+      this.raw({ t: "hello", name: o.name, color: o.color, look: o.look, key: o.key, create: !!o.create && !this.you, pub: !!o.pub && !this.you });
     });
     this.ws.addEventListener("message", (e) => this.receive(JSON.parse(String(e.data)) as ServerMsg));
     this.ws.addEventListener("close", (e) => {

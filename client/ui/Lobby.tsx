@@ -3,7 +3,9 @@ import type { GameController } from "../game/controller";
 import type { GameState } from "../game/store";
 import type { MatchSettings } from "../../shared/types";
 import { RULES } from "../../shared/rules";
-import { ART } from "./art";
+import { ART, COLOR_HEX } from "./art";
+import Locker from "./Locker";
+import { KidSprite } from "./Sprites";
 import { PeerTools } from "./Hud";
 import { MicRow } from "./NoisePanel";
 import SoundButton from "./SoundButton";
@@ -12,6 +14,7 @@ import { S } from "./strings";
 /** Waiting room: who is here, the room code to share, and the host's settings. */
 export default function Lobby({ ctl, st, onHome }: { ctl: GameController; st: GameState; onHome: () => void }) {
   const [copied, setCopied] = useState(false);
+  const [locker, setLocker] = useState(false);
   const isHost = st.host === st.you;
   const me = st.roster.find((r) => r.id === st.you);
   const s = st.settings;
@@ -27,21 +30,22 @@ export default function Lobby({ ctl, st, onHome }: { ctl: GameController; st: Ga
   const set = (patch: Partial<MatchSettings>) => ctl.transport.send({ t: "settings", s: patch });
 
   return (
-    <div className="lobby absolute inset-0 overflow-y-auto bg-[#232d66] text-white">
-      <img src={ART.keySky} alt="" className="pointer-events-none fixed inset-0 h-full w-full object-cover opacity-70" draggable={false} />
+    <div className="lobby absolute inset-0 overflow-y-auto text-white">
+      <div className="lobby-back" aria-hidden><img src={ART.keySky} alt="" draggable={false} /><img className="lobby-hills" src={ART.keyHills} alt="" draggable={false} /><img className="lobby-front" src={ART.keyFront} alt="" draggable={false} /></div>
       <div className="relative mx-auto flex min-h-full max-w-5xl flex-col gap-3 p-3 pb-[max(12px,env(safe-area-inset-bottom))]">
         <header className="flex items-center justify-between gap-2">
-          <div className="flex gap-2"><button className="hud-btn" onClick={onHome}>← {S.home}</button><SoundButton ctl={ctl} /></div>
-          <button className="rounded-2xl bg-amber-100 px-4 py-1 text-[#2a2140] shadow-lg" onClick={() => void share()} aria-label={S.share}>
+          <div className="flex gap-2"><button className="hud-btn" onClick={onHome}>← {S.home}</button><SoundButton ctl={ctl} />
+            <button className="hud-btn !px-2" aria-label={S.locker} title={S.locker} onClick={() => setLocker(true)}><img src={ART.icon("locker")} alt="" className="h-7 w-7" draggable={false} /></button></div>
+          <button className="paper px-4 py-1" onClick={() => void share()} aria-label={S.share}>
             <span className="block text-[11px] font-bold">{copied ? S.copied : S.share}</span>
             <span className="block font-mono text-2xl font-black tracking-[0.25em]">{st.code}</span>
           </button>
         </header>
 
         <ul className="lobby-cards">
-          {st.roster.map((r) => (
-            <li key={r.id} className={`lobby-card ${r.id === st.you ? "is-you" : ""} ${r.bot ? "is-bot" : ""}`}>
-              <img src={ART.portrait(r.color)} alt="" className="mx-auto h-20 w-20 object-contain" draggable={false} />
+          {st.roster.map((r, i) => (
+            <li key={r.id} className={`paper lobby-card ${r.id === st.you ? "is-you" : ""} ${r.bot ? "is-bot" : ""}`}>
+              <div className="lobby-kid" style={{ ["--c" as string]: COLOR_HEX[r.color % 8] }}><KidSprite color={r.color} look={r.look} clip={!r.connected ? "sleepy" : r.id === st.you ? "wave" : r.ready || r.host ? "cheer" : r.bot ? BOT_CLIPS[i % BOT_CLIPS.length] : "idle"} offset={i * 7} h={104} /></div>
               <div className="truncate text-sm font-black">{r.name}</div>
               <div className="text-[11px] font-bold opacity-80">
                 {!r.connected ? S.away : r.bot ? S.bot(r.difficulty ?? "normal") : r.host ? S.hostTag : r.ready ? S.readyTag : S.waitingTag}
@@ -65,23 +69,26 @@ export default function Lobby({ ctl, st, onHome }: { ctl: GameController; st: Ga
           </fieldset>
         )}
 
-        {ctl.voice?.blocked && <div className="text-center text-xs font-bold text-amber-100">{S.voiceBlocked}</div>}
+        {ctl.voice?.blocked && <div className="text-center text-xs font-bold text-[var(--cream)]">{S.voiceBlocked}</div>}
         <div className="lobby-bar">
-          <div className="w-56 rounded-2xl bg-[#141a33]/85 px-3 py-1"><MicRow mic={ctl.mic} /></div>
-          {st.startsIn > 0 && <div className="text-lg font-black text-amber-200">{S.startsIn(st.startsIn)}</div>}
+          <div className="w-56 px-2"><MicRow mic={ctl.mic} /></div>
+          {st.startsIn > 0 && <div className="text-lg font-black text-[var(--mustard)]">{S.startsIn(st.startsIn)}</div>}
           {isHost
-            ? <button className="menu-btn bg-amber-400 px-10 text-xl text-[#1b1630]" onClick={() => ctl.transport.send({ t: "start" })}>{S.start}</button>
-            : <button className={`menu-btn px-8 text-lg text-[#1b1630] ${me?.ready ? "bg-[#9fd3a0]" : "bg-amber-400"}`} aria-pressed={!!me?.ready} onClick={() => ctl.transport.send({ t: "ready", v: !me?.ready })}>{me?.ready ? S.readyOn : S.readyOff}</button>}
+            ? <button className="menu-btn btn-yellow px-10 text-xl" onClick={() => ctl.transport.send({ t: "start" })}>{S.start}</button>
+            : <button className={`menu-btn px-8 text-lg ${me?.ready ? "btn-teal" : "btn-yellow"}`} aria-pressed={!!me?.ready} onClick={() => ctl.transport.send({ t: "ready", v: !me?.ready })}>{me?.ready ? S.readyOn : S.readyOff}</button>}
         </div>
       </div>
+      {locker && <Locker onClose={() => setLocker(false)} inRoom={{ color: me?.color ?? 0, send: (look) => ctl.transport.send({ t: "look", look }) }} />}
     </div>
   );
 }
 
+const BOT_CLIPS = ["idle", "laugh", "shush", "sleepy", "peek"] as const;
+
 function Choice<T extends string | number | boolean>({ label, value, options, onPick }: { label: string; value: T; options: [T, string][]; onPick: (v: T) => void }) {
   return (
     <div role="group" aria-label={label}>
-      <div className="mb-1 text-xs font-bold text-blue-100/90">{label}</div>
+      <div className="mb-1 text-xs font-bold opacity-90">{label}</div>
       <div className="seg">
         {options.map(([v, text]) => <button key={String(v)} type="button" aria-pressed={v === value} className={v === value ? "on" : ""} onClick={() => onPick(v)}>{text}</button>)}
       </div>
@@ -94,22 +101,23 @@ export function RoomGate({ ctl, onHome, onPractice }: { ctl: GameController; onH
   const st = useSyncExternalStore(ctl.store.subscribe, ctl.store.get);
   if (st.error) {
     return (
-      <div className="absolute inset-0 z-40 flex items-center justify-center bg-[#141a33]/95 p-4 text-center text-white">
-        <div className="w-[min(92vw,420px)] rounded-3xl bg-[#1b2246] p-6 shadow-2xl panel-pop">
-          <div className="text-xl font-black text-amber-200">{st.error.msg}</div>
+      <div className="absolute inset-0 z-40 flex items-center justify-center overlay p-4 text-center text-white">
+        <div className="panel w-[min(92vw,420px)] p-6 panel-pop">
+          <div className="flex justify-center"><KidSprite color={4} look="" clip="sleepy" h={130} /></div>
+          <div className="text-xl font-black text-[var(--mustard)]">{st.error.msg}</div>
           <div className="mt-5 flex flex-wrap justify-center gap-3">
-            <button className="menu-btn bg-amber-400 text-[#1b1630]" onClick={() => onHome()}>{S.home}</button>
-            <button className="menu-btn bg-[#f3b8a2] text-[#1b1630]" onClick={onPractice}>{S.practice}</button>
+            <button className="menu-btn btn-yellow" onClick={() => onHome()}>{S.home}</button>
+            <button className="menu-btn btn-pink" onClick={onPractice}>{S.practice}</button>
           </div>
         </div>
       </div>
     );
   }
-  if (!st.view) return <div className="absolute inset-0 z-30 flex items-center justify-center bg-[#232d66] text-lg font-black text-white">{S.connecting}</div>;
+  if (!st.view) return <div className="loading absolute inset-0 z-30 text-lg font-black text-white"><KidSprite color={0} clip="torch" h={170} /><div>{S.connecting}</div></div>;
   return (
     <>
       {st.view.phase === "lobby" && <Lobby ctl={ctl} st={st} onHome={() => onHome()} />}
-      {!st.connected && <div role="status" className="absolute inset-x-0 top-20 z-40 mx-auto w-fit rounded-full bg-[#7c2f2a]/95 px-4 py-2 text-sm font-bold text-white">{S.reconnecting}</div>}
+      {!st.connected && <div role="status" className="absolute inset-x-0 top-20 z-40 mx-auto w-fit rounded-full bg-[var(--red)] px-4 py-2 text-sm font-bold text-white">{S.reconnecting}</div>}
     </>
   );
 }

@@ -4,9 +4,9 @@
 
 **Hide as anything. Seek in the dark. Don't laugh.**
 
-A multiplayer hide-and-seek game for the browser, on phones and computers. Hiders turn into cushions, kettles and potted plants in a hand-painted house. One seeker walks through the dark with a torch, looking for the cushion that wasn't there before. If you use your microphone, the seeker can hear you giggle.
+A multiplayer hide-and-seek game for the browser, on phones and computers. Hiders turn into cushions, kettles and potted plants in a picture-book house. One seeker walks through the dark with a torch, looking for the cushion that wasn't there before. If you use your microphone, the seeker can hear you giggle.
 
-No account, no download, no ads.
+No account, no download, no ads. On a phone you can add it to your home screen, and Practice then works without internet.
 
 Made with 💖 by LaughingHermit
 
@@ -31,6 +31,10 @@ A round is 20 seconds of hiding and 2½ minutes of seeking. Everyone gets a turn
 | Emotes | 1 to 4 | Emote bar |
 | Scores | Hold Tab | Tap the "hiding" counter |
 
+### Levels and the locker
+
+Every match gives XP, and there is a new challenge each day. Levels unlock hats, torch colours, transform puffs and ghost trails in the **Locker**. They are only for looks: nobody gets an advantage. Progress is saved in your browser, so clearing the browser's data resets it.
+
 New here? Tap **How to Play** for a short hands-on tutorial.
 
 ## Run it on your computer
@@ -52,13 +56,14 @@ In development the page looks for the server on port 1999 of the same computer. 
 | Command | What it checks |
 |---|---|
 | `npm run typecheck` | TypeScript for client, server and scripts |
-| `npm test` | Rules, house generator, online rooms, Quick Join |
+| `npm test` | Rules, house generator, online rooms, Quick Join, XP and outfits |
 | `npm run sim` | 1,000 bot rounds per difficulty: win rate, broken rules, leaked hiding places |
 | `npm run test:ws` | A live server: join, drop, rejoin, limits (needs `server:dev`) |
 | `npm run test:online` | Two real browsers in one room (needs `dev` and `server:dev`) |
 | `npm run test:voice` | Two browsers really talking, with a fake microphone (needs `dev` and `server:dev`) |
 | `npm run test:audio` | Every sound effect and the music (needs `dev`) |
 | `npm run test:ui` | Menus, settings and the whole tutorial (needs `dev`) |
+| `npm run test:phone` | Phone sizes, finger-sized buttons, offline Practice (needs `npm run build` and `npx vite preview --port 4173`) |
 | `node scripts/play-test.mjs` | A whole practice match, with screenshots (needs `dev`) |
 | `node scripts/creep-test.mjs` | Walking while disguised, and the mic meter (needs `dev`) |
 

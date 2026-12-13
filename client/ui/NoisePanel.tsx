@@ -30,7 +30,7 @@ function Bars({ level, mark }: { level: number; mark?: number }) {
     <div className="noise-bars">
       {Array.from({ length: N }, (_, i) => {
         const at = (i + 1) / N;
-        const tone = at <= 0.35 ? "#9fd3a0" : at <= 0.7 ? "#f6cf7a" : "#ef7a5c";
+        const tone = at <= 0.35 ? "#6fd08a" : at <= 0.7 ? "#f8cb50" : "#ff6a4a";
         return <i key={i} style={{ height: `${35 + at * 65}%`, background: level >= at - 0.5 / N ? tone : "rgba(255,255,255,.16)" }} />;
       })}
       {mark !== undefined && <b style={{ left: `${mark * 100}%` }} title={S.hearMark} />}
@@ -52,7 +52,7 @@ export function MicRow({ mic }: { mic: Mic }) {
       const n = mic.history.length, w = c.width / n;
       for (let i = 0; i < n; i++) {
         const l = mic.history[i], h = Math.max(2, l * c.height);
-        g.fillStyle = l >= RULES.micLoudThreshold ? "#f6b26b" : "#9ec9f0";
+        g.fillStyle = l >= RULES.micLoudThreshold ? "#f8cb50" : "#7cb9ee";
         g.fillRect(i * w, (c.height - h) / 2, w - 1.5, h);
       }
     };

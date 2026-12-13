@@ -1,11 +1,12 @@
 /** Three.js scene: renderer, fixed 2.5D camera with follow + look-ahead, house, props, characters, lights, juice. */
 import * as THREE from "three";
 import { animateHouse, buildHouse, updateCutaway, type HouseMeshes } from "./houseMesh";
-import { CAM_PITCH, contactShadow, makeProp, propWidth } from "./sprites";
-import { Character } from "./characters";
+import { CAM_PITCH, STRETCH, contactShadow, makeProp, propWidth, spriteTexture, warmupMeshes } from "./sprites";
+import { Character, type Act } from "./characters";
 import { Lighting, QualityManager, type Mood, type Quality } from "./lighting";
 import { Fx, elastic } from "./fx";
 import type { HouseLayout } from "../../shared/housegen";
+import { BEAM_COLORS, type Look } from "../../shared/cosmetics";
 import { RULES } from "../../shared/rules";
 
 /** a long lens from far away: nearly orthographic, so upright cut-outs never lean at the screen edges */
@@ -17,11 +18,15 @@ export interface EntityDraw {
   y: number;
   dir: number;
   color: number;
+  /** outfit, see shared/cosmetics.ts */
+  look: Look;
   role: string;
   moving: boolean;
   caught: number;
   stun: number;
   talk: number;
+  /** their side just won */
+  cheer?: boolean;
   /** flashlight for seekers */
   battery?: number;
   range?: number;
@@ -73,6 +78,7 @@ export class GameScene {
   private entities = new Map<string, Character>();
   private entityRole = new Map<string, string>();
   private entitySteps = new Map<string, number>();
+  private trailAt = new Map<string, number>();
   private leaving = new Map<string, Character>();
   private props = new Map<string, PropObj>();
   private dying: PropObj[] = [];
@@ -97,22 +103,26 @@ export class GameScene {
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.NeutralToneMapping // keeps the painted colours;
     this.renderer.toneMappingExposure = 1.1;
+    // reading shader logs after every compile makes the CPU wait for the GPU; only worth it while developing
+    this.renderer.debug.checkShaderErrors = import.meta.env.DEV;
     const cv = this.renderer.domElement;
     cv.style.touchAction = "none";
     cv.style.display = "block";
     container.appendChild(cv);
 
     this.camera = new THREE.PerspectiveCamera(12, 1, 10, 110);
-    this.scene.background = new THREE.Color(0x0b0f22);
+    this.scene.background = new THREE.Color(0x0a1a3c);
     this.lighting = new Lighting(this.scene, this.renderer);
     const isPhone = Math.min(window.innerWidth, window.innerHeight) < 500;
     this.lighting.setQuality(quality === "auto" ? (isPhone ? "medium" : "high") : quality);
     this.qualityMgr = new QualityManager(this.lighting, quality === "auto", () => this.resize());
     this.fx = new Fx(this.scene);
 
-    const bGeo = new THREE.CylinderGeometry(0.1, 0.1, 0.28, 10);
-    bGeo.translate(0, 0.25, 0);
-    this.batteryMesh = new THREE.InstancedMesh(bGeo, new THREE.MeshStandardMaterial({ color: 0xffd34d, emissive: 0xffb000, emissiveIntensity: 1.6 }), 32);
+    // batteries are painted stickers that flip like a coin, bright enough to spot in the dark
+    const bGeo = new THREE.PlaneGeometry(0.5, 0.5 * STRETCH);
+    bGeo.translate(0, 0.36 * STRETCH, 0);
+    this.batteryMesh = new THREE.InstancedMesh(bGeo, new THREE.MeshBasicMaterial({ map: spriteTexture("icon-battery.webp"), alphaTest: 0.5, side: THREE.DoubleSide }), 32);
+    this.batteryMesh.frustumCulled = false;
     this.batteryMesh.count = 0;
     this.scene.add(this.batteryMesh, this.rippleGroup);
 
@@ -158,24 +168,42 @@ export class GameScene {
     for (const d of this.dying) this.scene.remove(d.obj);
     this.dying = [];
     this.camInit = false;
+    this.warmUp();
+  }
+
+  /**
+   * Build every shader the round will need now, while the role card covers the screen. Otherwise each one is built
+   * the first time its object comes into view (most of them right as hiding starts), which freezes weak phones.
+   * compileAsync covers objects outside the camera too, and uses the GPU's background compiling where it exists.
+   */
+  private warmUp() {
+    const extra = new THREE.Group();
+    extra.add(...warmupMeshes());
+    extra.scale.setScalar(0.001);
+    this.scene.add(extra);
+    const done = () => {
+      this.scene.remove(extra);
+      extra.traverse((o) => { if (o instanceof THREE.Mesh && o.geometry.type === "PlaneGeometry") o.geometry.dispose(); });
+    };
+    this.renderer.compileAsync(this.scene, this.camera).then(done, done);
   }
 
   // ------------------------------------------------------------------ events
   /** React to a game event the viewer is allowed to see. `mine` = the local player did it. */
-  event(k: FxKind, x: number, z: number, mine = false) {
+  event(k: FxKind, x: number, z: number, mine = false, style?: string) {
     this.recent.push({ k, x, z, t: this.time });
     switch (k) {
-      case "poof": this.fx.poof(x, z); break;
-      case "unpoof": this.fx.poof(x, z, 0.8); break;
+      case "poof": this.fx.poof(x, z, 1, style); break;
+      case "unpoof": this.fx.poof(x, z, 0.85, style); break;
       case "catch":
         // the burst fires when the caught prop finishes jittering (see animateProps / setEntities)
         this.lighting.flash(mine ? 1 : 0.5);
         if (mine) this.catchMoment();
         break;
-      case "bonk": this.fx.text("BONK!", x, z, "#f6cf7a"); this.fx.sparkles(x, 0.6, z, undefined, 6); this.addShake(0.12); break;
+      case "bonk": this.fx.word("bonk", x, z); this.fx.sparkles(x, 0.8, z, undefined, 8); this.addShake(0.12); break;
       case "whiff": this.fx.dustRing(x, z, 0.5); break;
-      case "pickup": this.fx.sparkles(x, 0.4, z, new THREE.Color(0xffd34d), 14); break;
-      case "boo": this.fx.text("BOO!", x, z, "#7fd1c7"); break;
+      case "pickup": this.fx.sparkles(x, 0.4, z, undefined, 14); break;
+      case "boo": this.fx.word("boo", x, z); break;
       case "scrape": this.fx.footDust(x - 0.12, z + 0.1); this.fx.footDust(x + 0.12, z + 0.1); break;
       case "hop": break; // drawn by the prop's own hop arc
     }
@@ -193,6 +221,10 @@ export class GameScene {
     const ks = Array.isArray(k) ? k : [k];
     return this.recent.find((e) => ks.includes(e.k) && this.time - e.t <= age && Math.hypot(e.x - x, e.z - z) <= r) ?? null;
   }
+
+  /** one kid does something quick (a poke, a boo) */
+  act(id: string, k: Act) { this.entities.get(id)?.play(k); }
+  confetti(x: number, z: number) { if (!this._reduceMotion) this.fx.confetti(x, z); }
 
   emote(index: number, follow: () => THREE.Vector3 | null) {
     this.fx.emote(index, follow);
@@ -267,7 +299,7 @@ export class GameScene {
     const dt = realDt * (this.slowT > 0 ? 0.3 : 1);
     const seen = new Set<string>();
     const k = Math.min(1, dt * 14);
-    const lights: { id: string; obj: THREE.Object3D; dir: number; range: number; battery: number; moving: boolean }[] = [];
+    const lights: { id: string; obj: THREE.Object3D; dir: number; range: number; battery: number; moving: boolean; tint: number }[] = [];
     let localBeam: { x: number; z: number; dir: number; range: number; battery: number } | null = null;
     for (const e of list) {
       seen.add(e.id);
@@ -276,7 +308,7 @@ export class GameScene {
         ch = this.leaving.get(e.id);
         if (ch) { this.leaving.delete(e.id); ch.pop(); ch.root.visible = true; ch.gone = false; }
         else {
-          ch = new Character(e.color);
+          ch = new Character(e.color, e.look.hat);
           ch.reduceMotion = this._reduceMotion;
           ch.root.position.set(e.x, 0, e.y);
           this.scene.add(ch.root);
@@ -284,16 +316,21 @@ export class GameScene {
         }
         this.entities.set(e.id, ch);
       }
+      ch.setHat(e.look.hat);
       const pos = ch.root.position;
       const dx = e.x - pos.x, dz = e.y - pos.z;
       if (dx * dx + dz * dz > 4) pos.set(e.x, 0, e.y);
       else { pos.x += dx * k; pos.z += dz * k; }
-      ch.update(dt, { moving: e.moving, role: e.role, ghost: e.role === "ghost", caught: e.caught, stun: e.stun, talk: e.talk, dir: e.dir });
+      ch.update(dt, { moving: e.moving, role: e.role, ghost: e.role === "ghost", caught: e.caught, stun: e.stun, talk: e.talk, dir: e.dir, cheer: e.cheer });
       // caught: when the kid bursts out with a "!", throw ghostly sparkles once (unless a jittering prop will)
       if (e.caught > 0 && e.caught <= 1.3 && this.entityRole.get(e.id) !== "ghost-burst") {
         this.entityRole.set(e.id, "ghost-burst");
         if (!this.dying.some((d) => d.dieKind === "jitter" && Math.hypot(d.x + 0.5 - e.x, d.y + 0.5 - e.y) < 1.3)) this.fx.burst(e.x, e.y);
       } else if (e.caught <= 0) this.entityRole.set(e.id, e.role);
+      if (e.role === "ghost" && e.moving && e.caught <= 0 && !this._reduceMotion && this.time - (this.trailAt.get(e.id) ?? 0) > 0.11) {
+        this.trailAt.set(e.id, this.time);
+        this.fx.trail(pos.x - Math.cos(e.dir) * 0.3, 0.6, pos.z - Math.sin(e.dir) * 0.3, e.look.trail);
+      }
       // footfall dust
       const st = this.entitySteps.get(e.id) ?? ch.steps;
       if (ch.steps !== st && e.moving && e.role !== "ghost") {
@@ -302,7 +339,7 @@ export class GameScene {
       }
       this.entitySteps.set(e.id, ch.steps);
       if (e.role === "seeker" && e.range !== undefined) {
-        lights.push({ id: e.id, obj: ch.root, dir: e.dir, range: e.range, battery: e.battery ?? 100, moving: e.moving });
+        lights.push({ id: e.id, obj: ch.root, dir: e.dir, range: e.range, battery: e.battery ?? 100, moving: e.moving, tint: BEAM_COLORS[e.look.beam] ?? BEAM_COLORS.warm });
         if (e.id === this.localId) localBeam = { x: pos.x, z: pos.z, dir: e.dir, range: e.range, battery: e.battery ?? 100 };
       }
     }
@@ -384,7 +421,8 @@ export class GameScene {
     const m = new THREE.Matrix4();
     for (let i = 0; i < this.batteryCount; i++) {
       const [bx, by] = this.batteryPos[i];
-      m.makeRotationY(this.time * 2 + i).setPosition(bx, Math.sin(this.time * 3 + i) * 0.06, by);
+      const flip = this._reduceMotion ? 1 : Math.cos(Math.max(0, (this.time * 0.6 + i * 0.3) % 2.4 - 1.4) * Math.PI * 2);
+      m.makeScale(Math.abs(flip) < 0.05 ? 0.05 : flip, 1, 1).setPosition(bx, Math.abs(Math.sin(this.time * 2.4 + i)) * 0.14, by);
       this.batteryMesh.setMatrixAt(i, m);
     }
     this.batteryMesh.count = this.batteryCount;
@@ -452,10 +490,12 @@ export class GameScene {
       }
       // transform pop-in: elastic overshoot
       if (po.pop < 1) {
-        po.pop = Math.min(1, po.pop + dt / 0.45);
-        const e = rm ? po.pop : elastic(po.pop);
-        sx *= e; sy *= e;
-        if (po.pop >= 1) po.settle = 0.4;
+        po.pop = Math.min(1, po.pop + dt / 0.6);
+        // the object springs up out of the puff: tall and thin first, then it plops into shape
+        const late = Math.max(0, (po.pop - 0.18) / 0.82), e = rm ? po.pop : elastic(late);
+        sx *= rm ? e : e * (1 - 0.35 * Math.sin(Math.min(1, late * 3) * Math.PI)); sy *= rm ? e : e * (1 + 0.3 * Math.sin(Math.min(1, late * 3) * Math.PI));
+        if (!rm) y += Math.sin(Math.min(1, late * 2) * Math.PI) * 0.25;
+        if (po.pop >= 1) po.settle = 0.45;
       }
       // landing / settle wobble
       if (po.settle > 0) {

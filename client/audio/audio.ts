@@ -47,6 +47,9 @@ class GameAudio {
       if (!this.ctx) return;
       if (document.hidden) void this.ctx.suspend(); else void this.ctx.resume();
     });
+    // iOS: coming back from the app switcher or the back-forward cache leaves the context "interrupted";
+    // resume() works again on the next tap, which the listeners above already catch
+    addEventListener("pageshow", () => { if (this.ctx && !document.hidden) void this.ctx.resume().catch(() => {}); });
   }
 
   private unlock() {

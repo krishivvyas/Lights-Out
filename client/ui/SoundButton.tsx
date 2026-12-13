@@ -28,7 +28,7 @@ export default function SettingsButton({ align = "left", ctl }: { align?: "left"
           <Check label={S.sound.mute} on={v.muted} set={(muted) => audio.setVol({ muted })} />
           <label className="mt-2 flex items-center justify-between gap-2 text-xs font-bold">
             {S.picture}
-            <select className="rounded-lg bg-[#fff6e3] px-2 py-2 text-[#2a2140]" value={p.quality} onChange={(e) => prefs.set({ quality: e.target.value as Prefs["quality"] })}>
+            <select className="rounded-lg bg-[var(--cream)] px-2 py-2 text-[var(--ink)]" value={p.quality} onChange={(e) => prefs.set({ quality: e.target.value as Prefs["quality"] })}>
               {(["auto", "low", "medium", "high"] as const).map((q) => <option key={q} value={q}>{S.quality[q]}</option>)}
             </select>
           </label>

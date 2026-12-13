@@ -1,7 +1,7 @@
 # LIGHTS OUT – Progress
 
 ## Decisions
-- Name: LIGHTS OUT | Art style: claude-drawing **storybook watercolor** (cozy hand-painted picture-book; moonlit blue + warm lamp orange) | Folder: C:\Users\krish\OneDrive\Desktop\imp\Chapaa (moved here from C:\dev\lights-out on 2026-12-12 at the user's request; inside OneDrive, so if npm installs hit locked files, pause OneDrive sync)
+- Name: LIGHTS OUT | Art style: claude-drawing **Grainy Picture Book** (`GrainBook`; flat chalky shapes, cobalt night + vermilion/mustard/teal; changed from watercolour on 2026-12-13 at the user's request) | Folder: C:\Users\krish\OneDrive\Desktop\imp\Chapaa (moved here from C:\dev\lights-out on 2026-12-12 at the user's request; inside OneDrive, so if npm installs hit locked files, pause OneDrive sync)
 - Signature: "Made with 💖 by LaughingHermit" (home footer, Credits screen, README, CREDITS.md, package.json author)
 - Spec source: C:\Users\krish\OneDrive\Desktop\imp\Chapaa\prompt.md (copied to docs/prompt.md)
 - Any user-approved changes to prompt.md: none
@@ -20,14 +20,15 @@
 - [x] 9 Proximity voice — 2026-12-12: client/voice/proximity.ts (WebRTC mesh, smaller id offers, sessions, watchdog, replaceTrack per peer), volumes decided by the server in shared/views.ts voiceMix (`View.voice`, `View.voiceTo`), hold-to-talk (V / Talk button), per-player mute + report, music ducking, public rooms opt-in, optional Cloudflare TURN. test:voice ✅ (two Chromes, fake mic: lobby, mute, ptt, off/on, volume follows server 24/24). NOT tested: real networks / phones, TURN.
 - [x] 10 Quick Join — 2026-12-12: done together with Phase 8 (registry.ts, seat reservation, 10 s public countdown, online counter).
 - [x] 11 UI screens + admin — 2026-12-12: settings panel (sound, picture quality, less movement, colour-blind rings; ui/SoundButton.tsx + profile/prefs.ts), Credits, interactive Tutorial (/tutorial, ui/Tutorial.tsx), 🛡️ test tools inside settings (ui/AdminPanel.tsx; online needs ADMIN_KEY). test:ui ✅ desktop, portrait, landscape. Left out: Locker (needs XP, Phase 12), mic device picker, bot debug overlay.
-- [ ] 12 Profiles / Supabase
-- [ ] 13 Perf + mobile + PWA
+- [x] 12 XP, locker, daily challenge (browser only, no accounts) — 2026-12-13: shared/cosmetics.ts (11 hats, 6 torches, 7 poofs, 6 ghost trails; `look` = "hat.beam.poof.trail", always cleaned by the server), shared/progress.ts (levels, XP, daily challenge), client/profile/progress.ts (localStorage `lo.progress`), ui/Locker.tsx, ui/Progress.tsx, `look` message (change outfit inside a room). Looks only; levels are not checked by the server because progress lives in the browser. Supabase login was NOT built: ask the user first.
+- [x] 12b REDESIGN 2 — 2026-12-13 (user request): every picture repainted in the Grainy Picture Book style, 67-pose kid sheets + separate hat sheet, new particles, new wordmark with letters that go dark, living home scene (ui/HomeStage.tsx), all screens restyled (client/index.css). Guide: art/STYLE.md
+- [x] 13 Phones, PWA, speed — 2026-12-13: the 3D game is its own file (ui/Play.tsx, lazy, fetched while the home screen idles): first download 96 kB gzip instead of 281 kB; public/sw.js (production only) = offline home + Practice after one visit; manifest id/scope + iOS meta tags; screen wake lock and a "turn sideways / full screen" hint (ui/phone.tsx); taps ≥ 40 px everywhere (checked by test:phone); safe-area padding on overlays and the lobby; iOS audio resumes on pageshow; shaders for the whole house are built during the role reveal (scene.warmUp, compileAsync) and shader error checks are off in production. test:phone ✅ (needs `npm run build` + `npx vite preview --port 4173`). NOT checked: real phones, real iPhone sound, real GPU frame rate
 - [ ] 14 README, CREDITS, final tests, deploy (with approval)
 
 ## Current state
-- Next: Phase 12 (XP, locker, optional Supabase login: ask the user before creating anything in the cloud), then 13 (PWA, real phones), 14 (deploy, with approval).
-- Last verified commands: npm run typecheck ✅ | npm test ✅ (40) | npm run sim ✅ (normal 47.9%) | scripts/play-test.mjs desktop ✅ (0 console errors)
-- Known issues / TODO: ESLint/Prettier not installed yet; HUD is functional but unstyled (Phase 11); browser tests read window.__lo and window.__audio (dev only)
+- Next: try it on real phones (iPhone Safari + an Android) over the local network, then Phase 14 (deploy, with approval).
+- Last verified commands: npm run typecheck ✅ | npm test ✅ (49) | npm run sim ✅ (normal 47.9%) | scripts/play-test.mjs desktop ✅ (0 console errors)
+- Known issues / TODO: ESLint/Prettier not installed yet; browser tests read window.__lo and window.__audio (dev only)
 
 ## Running / deployed
 - Local: client :5173 (npx vite), server :1999 (npm run server:dev; add `--persist-to <folder outside OneDrive>` if .wrangler gets locked)
@@ -43,8 +44,10 @@
 ## Notes for the next session
 - Lights are a FIXED pool (lighting.ts). Never add/remove lights or dispose the old house before the new one has drawn: Three.js then recompiles every shader and weak GPUs freeze for seconds.
 - README.md exists (2026-12-12); update its feature list when phases land.
-- Art: edit art/src/*.py and rerun `python art/src/build_all.py` (needs numpy + Pillow and the claude-drawing lib; path overridable with env CLAUDE_DRAWING_LIB). UI paths live in client/ui/art.ts. Phase 5 skipped: curtains texture, cosmetic icons (no cosmetics yet), per-colour emote sticker variants.
-- Kids are sprites with front/side/back views (6×4 frame sheets kid-0..7.webp); props/furniture come from atlases + JSON metadata in client/game/*-atlas.json. build_all.py takes ~8 min.
+- Art: edit art/src/*.py and rerun `python art/src/build_all.py` (needs numpy + Pillow and the claude-drawing lib; path overridable with env CLAUDE_DRAWING_LIB). UI paths live in client/ui/art.ts.
+- Kids are sprites with front/side/back views (kid-0..7.webp + client/game/kid-frames.json; clips in client/game/kid.ts; hats.webp drawn on top). Outfit puffs of a transforming hider are hidden from the seeker on purpose; props/furniture come from atlases + JSON metadata in client/game/*-atlas.json. build_all.py takes ~8 min.
+- Auto quality dropping to Low turns shadows off, which rebuilds every shader once (one hitch, only on slow devices). Draw calls ~100–160 depending on the house.
+- The service worker caches /assets forever and /art stale-while-revalidate; bump CACHE in public/sw.js if art must change at once for returning players.
 - More browser checks: `scripts/creep-test.mjs` (walk while disguised + fake mic), `scripts/audio-test.mjs` (every SFX level + music moods).
 - In Git Bash set `MSYS_NO_PATHCONV=1` before passing URL paths like `/practice` to node scripts.
 - Screenshot helper: `node scripts/shot.mjs <path> <name> [w h touch] [key ms]` (needs vite running) → screenshots/

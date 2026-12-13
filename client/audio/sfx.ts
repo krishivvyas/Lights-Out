@@ -1,7 +1,7 @@
 /** Every sound effect, synthesized with plain Web Audio (no samples). Works on any BaseAudioContext, so tests can render offline. */
 export type SfxName =
   | "poof" | "unpoof" | "hop" | "scrape" | "bonk" | "whiff" | "catch" | "caughtYou" | "giggle" | "pickup" | "listen" | "thunder"
-  | "boo_thump" | "boo_giggle" | "boo_pan" | "last30" | "roundStart" | "seekStart" | "denied" | "win" | "lose" | "fanfare"
+  | "boo_thump" | "boo_giggle" | "boo_pan" | "last30" | "roundStart" | "seekStart" | "denied" | "win" | "levelUp" | "lose" | "fanfare"
   | "tick" | "batteryLow" | "woo" | "click" | "confetti" | "emote" | "stepWood" | "stepTile" | "stepRug";
 
 type Ctx = BaseAudioContext;
@@ -86,6 +86,7 @@ const BANK: Record<SfxName, (v: Voice) => void> = {
   roundStart: (v) => v.notes(0, 0.13, [E4, G4, A4, D5], 0.45, 0.2),
   seekStart: (v) => { v.tone(0, 0.02, 2600, 1800, 0.3, "square"); v.tone(0.05, 0.02, 1800, 1300, 0.2, "square"); v.tone(0.15, 1.1, 110, 92, 0.3, "sawtooth", 0.2); },
   denied: (v) => { v.tone(0, 0.09, 220, 200, 0.2, "square"); v.tone(0.11, 0.12, 185, 160, 0.2, "square"); },
+  levelUp: (v) => { v.notes(0, 0.08, [C5, E5, G5, C6, 1318], 0.35, 0.2, "triangle"); v.noise(0.3, 0.4, 4000, 8000, 0.06, "highpass"); },
   win: (v) => v.notes(0, 0.12, [C5, E5, G5, E5, G5, C6], 0.4, 0.22),
   lose: (v) => v.notes(0, 0.2, [A4, G4, E4, C4], 0.5, 0.2),
   fanfare: (v) => { v.notes(0, 0.14, [G4, C5, E5, G5], 0.35, 0.22, "square"); for (const f of [C5, E5, G5, C6]) v.tone(0.62, 1.3, f, f, 0.12, "triangle", 0.02); },

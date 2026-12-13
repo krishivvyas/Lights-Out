@@ -1,4 +1,5 @@
 /** Wire types, constants and hand-written validators (no zod). Shared by server and browser. */
+import { cleanLook } from "./cosmetics";
 import type { Difficulty } from "./rules";
 import type { HouseLayout } from "./housegen";
 
@@ -93,7 +94,8 @@ export interface RosterEntry {
   id: string;
   name: string;
   color: number;
-  hat: string;
+  /** outfit code, see cosmetics.ts (never tied to a disguise: views don't carry it) */
+  look: string;
   bot: boolean;
   difficulty?: Difficulty;
   /** public status: seeker, hider (alive), ghost (caught), spectator */
@@ -201,7 +203,7 @@ export type ServerMsg =
 /** Messages client → server. */
 export type ClientMsg =
   | GameInput
-  | { t: "hello"; name: string; key: string; hat?: string; color?: number; create?: boolean; pub?: boolean }
+  | { t: "hello"; name: string; key: string; look?: string; color?: number; create?: boolean; pub?: boolean }
   | { t: "settings"; s: Partial<MatchSettings> }
   | { t: "start" }
   | { t: "ready"; v: boolean }
@@ -210,6 +212,7 @@ export type ClientMsg =
   | { t: "signal"; to: string; data: unknown }
   | { t: "admin"; cmd: string; key?: string; arg?: string }
   | { t: "playAgain" }
+  | { t: "look"; look: string }
   | { t: "ping"; ts: number };
 
 // ---------------- validators ----------------
@@ -252,9 +255,9 @@ export function parseClientMsg(raw: string): ClientMsg | null {
     case "hello": {
       const name = cleanName(o.name);
       if (!name || typeof o.key !== "string" || !/^[A-Za-z0-9_-]{8,40}$/.test(o.key)) return null;
-      const hat = typeof o.hat === "string" && /^[a-z_]{1,20}$/.test(o.hat) ? o.hat : undefined;
+      const look = typeof o.look === "string" ? cleanLook(o.look) : undefined;
       const color = num(o.color, 0, 7) && Number.isInteger(o.color) ? o.color : undefined;
-      return { t: "hello", name, key: o.key, hat, color, create: o.create === true, pub: o.pub === true };
+      return { t: "hello", name, key: o.key, look, color, create: o.create === true, pub: o.pub === true };
     }
     case "settings": {
       if (!o.s || typeof o.s !== "object") return null;
@@ -269,6 +272,8 @@ export function parseClientMsg(raw: string): ClientMsg | null {
       if (s.voice !== undefined) { if (!["proximity", "ptt", "off"].includes(s.voice as string)) return null; out.voice = s.voice as VoiceMode; }
       return { t: "settings", s: out };
     }
+    case "look":
+      return typeof o.look === "string" ? { t: "look", look: cleanLook(o.look) } : null;
     case "ready":
       if (typeof o.v !== "boolean") return null;
       return { t: "ready", v: o.v };

@@ -134,6 +134,11 @@ let blobTex: THREE.Texture | null = null;
 let blobMat: THREE.MeshBasicMaterial | null = null;
 const blobGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
 /** Soft painted shadow on the floor under a cut-out (cut-outs don't use the shadow map). */
+/** One tiny copy of each shared material that is not in the house itself, so its shader can be built ahead of time. */
+export function warmupMeshes(): THREE.Object3D[] {
+  return [makeProp(Object.keys(PROPS.sprites)[0], 0), contactShadow(0.5), new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.1), paintMaterial(spriteTexture("hats.webp")))];
+}
+
 export function contactShadow(width: number): THREE.Mesh {
   if (!blobTex) {
     const c = document.createElement("canvas");

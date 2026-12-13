@@ -1,192 +1,183 @@
-"""Seamless 512x512 low-contrast watercolour textures (multiplied over room colours in-game),
-a rug, and a wall-decor sprite atlas."""
-from common import *  # noqa: F401,F403
-import numpy as np
-from PIL import Image
+"""Grainy picture-book surfaces: seamless 512 px maps multiplied over the room colours in-game, a rug and wall decor."""
+from grain import *  # noqa: F401,F403
 
 S = 512
 
 
-def detail(p, mean=0.93, spread=0.07, warm=(1.0, 0.985, 0.955), tile=True):
-    """paint -> near-white multiply map: luminance re-centred to `mean`, contrast clamped to ±spread"""
-    lum = p.img.mean(axis=2)
-    if tile:
-        lum = make_tileable(lum)
-    z = (lum - lum.mean()) / (lum.std() + 1e-6)
-    v = np.clip(mean + z * spread / 2.2, mean - spread * 1.6, 1.0)
-    rgb = np.clip(v[..., None] * np.array(warm, np.float32), 0, 1)
-    return Image.fromarray((rgb * 255).astype(np.uint8), "RGB")
+def page(seed, tone="#ffffff", k=0.9):
+    s = Sprite(S, S, seed, k)
+    s.p.C[:] = col(tone)
+    return s
+
+
+def wrap(arr, axes=(0, 1)):
+    """cross-fade with the half-rolled copy so opposite edges match"""
+    for ax in axes:
+        n = arr.shape[ax]
+        t = np.clip(np.minimum(np.arange(n), n - 1 - np.arange(n)) / (n / 2) * 4, 0, 1)
+        w = (t * t * (3 - 2 * t)).reshape([-1 if i == ax else 1 for i in range(3)])
+        arr = arr * w + np.roll(arr, n // 2, ax) * (1 - w)
+    return arr
+
+
+def out(arr, name, q=80):
+    save(Image.fromarray((np.clip(arr, 0, 1) * 255).astype(np.uint8), "RGB"), name, quality=q)
+
+
+def rect(s, x0, y0, x1, y1, c, r=8, **kw):
+    s.flat(s.mask(soft_corners([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], None, r))[0], c, **kw)
 
 
 def wood():
-    p = Watercolor(S, S, seed=101, paper_tone=PAPER_HEX)
-    p.paper()
-    plank_h = S // 8
-    for row in range(8):
-        y0 = row * plank_h
-        off = (row * 197) % S
-        joints = [off, (off + S // 2 + 40) % S]
-        tone = hexc("#c9a27a") * (0.9 + 0.2 * p.rng.random())
-        band = ((p.YY >= y0 + 2) & (p.YY < y0 + plank_h - 2)).astype(np.float32)
-        p.glaze(p.soften(band, 1.0, 0.1), tone, 0.35 + 0.15 * p.rng.random(), edge=0.5, gran=0.5, variation=0.4)
-        # grain streaks
-        for _ in range(5):
-            yy = y0 + p.rng.uniform(6, plank_h - 6)
-            xs = np.linspace(-20, S + 20, 12)
-            ys = yy + np.cumsum(p.rng.normal(0, 1.2, 12))
-            p.stroke(np.stack([xs, ys], 1), p.rng.uniform(1.5, 3), hexc("#8a6040"), strength=0.25, dry=0.5)
-        for jx in joints:
-            p.line([(jx, y0 + 1), (jx, y0 + plank_h - 1)], 2.0, hexc("#5a3e2c"), 0.5)
-        p.line([(-5, y0 + 1), (S + 5, y0 + 1)], 2.2, hexc("#5a3e2c"), 0.45)
-    save(detail(p, 0.9, 0.09, (1.0, 0.975, 0.94), tile=False), "tex-floor-wood.webp", quality=82)
+    s = page(1, "#c9a183")
+    rng = np.random.default_rng(5)
+    h = S // 6
+    for row in range(6):
+        y = row * h
+        tone = np.array([1.0, 0.975, 0.93], np.float32) * (0.94 + 0.06 * rng.random())
+        rect(s, -40, y + 3, S + 40, y + h - 2, tone, 2, streak=0.7, edge=0.9)
+        for _ in range(3):
+            yy = y + rng.uniform(14, h - 14)
+            t = np.linspace(-20, S + 20, 9)
+            s.ink(np.stack([t, yy + np.sin(t / S * 4 * np.pi + row) * 4], 1), 2.4, "#c79a7c", 0.45)
+        if row % 2:
+            for x in (128, 384):
+                s.ink([(x, y + 4), (x, y + h - 3)], 4, "#a87a60", 0.75)
+        else:
+            for x in (0, 256, S):
+                s.ink([(x, y + 4), (x, y + h - 3)], 4, "#a87a60", 0.75)
+    out(wrap(s.p.C, (1,)), "tex-floor-wood.webp")
 
 
 def tiles():
-    p = Watercolor(S, S, seed=202, paper_tone=PAPER_HEX)
-    p.paper()
-    n = 4
-    c = S // n
+    s = page(2, "#9fb3c9")
+    n, c = 4, S // 4
+    rng = np.random.default_rng(6)
     for i in range(n):
         for j in range(n):
-            m = np.zeros((S, S), np.float32)
-            m[j * c + 4:(j + 1) * c - 4, i * c + 4:(i + 1) * c - 4] = 1
-            p.glaze(p.soften(m, 1.5, 0.15), hexc("#b9c7c4") * (0.92 + 0.12 * p.rng.random()), 0.45, edge=0.8, gran=0.4, variation=0.35)
-    for k in range(n + 1):
-        p.line([(k * c, -4), (k * c, S + 4)], 3, hexc("#7c8784"), 0.5)
-        p.line([(-4, k * c), (S + 4, k * c)], 3, hexc("#7c8784"), 0.5)
-    save(detail(p, 0.92, 0.08, (0.985, 0.995, 1.0), tile=False), "tex-floor-tile.webp", quality=82)
+            tone = np.array([1.0, 0.99, 0.96] if (i + j) % 2 else [0.80, 0.86, 0.93], np.float32) * (0.97 + 0.03 * rng.random())
+            rect(s, i * c + 3, j * c + 3, (i + 1) * c - 3, (j + 1) * c - 3, tone, 12, streak=0.4)
+            if not (i + j) % 2:
+                s.flat(s.mask(star_pts((i + 0.5) * c, (j + 0.5) * c, 15, 0.0, 0.42))[0], "#ffffff", 0.7)
+    out(s.p.C, "tex-floor-tile.webp")
 
 
 def grass():
-    p = Watercolor(S, S, seed=606, paper_tone=PAPER_HEX)
-    p.paper()
-    for _ in range(26):
-        x, y = p.rng.uniform(0, S, 2)
-        p.glaze(blob(p, x, y, p.rng.uniform(50, 120), p.rng.uniform(40, 90), rough=0.3, soft=14, ragged=0.5), hexc("#7fa57a"), 0.35, edge=0.5, gran=0.4)
-    for _ in range(230):  # little tufts of three blades
-        x, y = p.rng.uniform(0, S, 2)
-        for a in (-0.5, 0.0, 0.5):
-            L = p.rng.uniform(9, 17)
-            p.line([(x, y), (x + np.sin(a) * L * 0.7, y - L)], 2.2, hexc("#3f6a4a"), 0.55)
-    save(detail(p, 0.86, 0.14, (0.97, 1.0, 0.95)), "tex-grass.webp", quality=80)
+    s = page(3, "#cfe6c8")
+    rng = np.random.default_rng(7)
+    for _ in range(16):
+        x, y = rng.uniform(0, S, 2)
+        s.flat(s.mask(ell(x, y, rng.uniform(50, 110), rng.uniform(30, 60)))[0], "#b3d6ad" if rng.random() < 0.6 else "#e2f0cf", 0.7, edge=2.0, soft=3, dry=0.4, streak=0.8)
+    for _ in range(120):
+        x, y = rng.uniform(10, S - 10, 2)
+        for a in (-0.5, 0.0, 0.45):
+            L = rng.uniform(12, 22)
+            s.ink([(x, y), (x + np.sin(a) * L * 0.7, y - L)], 4, "#7fb083", 0.8)
+    for _ in range(16):
+        x, y = rng.uniform(20, S - 20, 2)
+        for i in range(5):
+            s.dot(x + np.cos(i * 1.257) * 6, y + np.sin(i * 1.257) * 6, 4.2, "#ffffff")
+        s.dot(x, y, 3.2, "#ffd27a")
+    out(wrap(s.p.C), "tex-grass.webp", 74)
 
 
-def plaster():
-    p = Watercolor(S, S, seed=303, paper_tone=PAPER_HEX)
-    p.paper()
-    for _ in range(14):
-        x, y = p.rng.uniform(0, S, 2)
-        p.glaze(blob(p, x, y, p.rng.uniform(60, 160), p.rng.uniform(40, 120), rough=0.3, soft=18, ragged=0.5),
-                hexc("#d8cbb6"), 0.35, edge=0.6, gran=0.5, bloom=1)
-    p.glaze(np.ones((S, S), np.float32), hexc("#e8dfd0"), 0.3, edge=0, gran=0.8, variation=0.5)
-    save(detail(p, 0.95, 0.06), "tex-wall.webp", quality=80)
+def wall():
+    s = page(4, "#ffffff")
+    s.flat(np.ones((S, S), np.float32), "#f7efe6", streak=0.8, edge=0, angle=90)
+    rng = np.random.default_rng(8)
+    for j in range(4):       # a quiet printed wallpaper: little moons and dots
+        for i in range(4):
+            x, y = (i + (0.5 if j % 2 else 0.0)) * 128 + 32, j * 128 + 64
+            if (i + j) % 2:
+                s.flat(s.mask(np.vstack([ell(x, y, 15, 15, 40, 320, 24), ell(x + 7, y, 11, 11, 310, 50, 18)]))[0], "#dccdcf", 0.75)
+            else:
+                s.dot(x, y, 6, "#dccdcf", alpha=0.75)
+    del rng
+    out(wrap(s.p.C), "tex-wall.webp")
+
+
+def paper():
+    """quiet paper grain for buttons, cards and panels in the menus"""
+    s = Sprite(256, 256, 8, 0.9)
+    s.p.C[:] = 1.0
+    s.flat(np.ones((256, 256), np.float32), "#fdfbf6", streak=0.25, edge=0)
+    a = wrap(s.p.C)
+    a = a / np.percentile(a, 60, axis=(0, 1))  # most of it stays pure white, so colours keep their punch
+    out(np.clip(1 - (1 - a) * 0.75, 0, 1), "paper.webp", 70)
 
 
 def rug():
-    R = 512
-    p = Watercolor(R, R, seed=404, paper_tone=PAPER_HEX)
-    p.paper()
-    c = R / 2
-    outer = blob(p, c, c, R * 0.46, R * 0.46, rough=0.03, soft=2, ragged=0.15)
-    p.glaze(outer, hexc("#c4574a"), 0.8, edge=0.7, gran=0.5, variation=0.3)
-    for k, (rr, col) in enumerate([(0.38, "#e8b04e"), (0.32, "#7a4a8c"), (0.24, "#e9d9b8"), (0.12, "#c4574a")]):
-        ring = blob(p, c, c, R * rr, R * rr, rough=0.03, soft=2, ragged=0.15)
-        p.lift(ring, 0.5)
-        p.glaze(ring, hexc(col), 0.75, edge=0.7, gran=0.4)
-    # little diamonds around the middle band
-    for a in np.linspace(0, 2 * np.pi, 16, endpoint=False):
-        x, y = c + np.cos(a) * R * 0.28, c + np.sin(a) * R * 0.28
-        d = R * 0.025
-        p.glaze(poly(p, [(x, y - d), (x + d, y), (x, y + d), (x - d, y)], soft=1), hexc("#e8b04e"), 0.8, edge=0.5)
-    im = to_rgb(p).convert("RGBA")
-    a = np.asarray(im).copy()
-    a[..., 3] = (np.clip(outer * 1.3, 0, 1) * 255).astype(np.uint8)
-    save(Image.fromarray(a, "RGBA"), "rug-round.webp", quality=82, size=(256, 256))
+    s = Sprite(S, S, 9, 0.9)
+    c = S / 2
+    for i in range(44):        # fringe
+        a = i / 44 * 2 * np.pi
+        s.rod([(c + np.cos(a) * 222, c + np.sin(a) * 222), (c + np.cos(a) * 246, c + np.sin(a) * 246)], 9, "#fbf0d6", line=0, shade=0)
+    for r, colr in ((228, "#ec3f22"), (190, "#f8cb50"), (172, "#1566cc"), (108, "#fbf0d6"), (84, "#ec3f22")):
+        s.oval(c, c, r, r, colr, shade=0, light=0, line=0)
+    for i in range(14):
+        a = i / 14 * 2 * np.pi
+        s.flat(s.mask(star_pts(c + np.cos(a) * 140, c + np.sin(a) * 140, 22, a + np.pi / 2))[0], "#f8cb50")
+        b = a + np.pi / 14
+        s.dot(c + np.cos(b) * 209, c + np.sin(b) * 209, 8, "#fbf0d6")
+    s.flat(s.mask(np.vstack([ell(c, c, 50, 50, 40, 320, 40), ell(c + 24, c, 38, 38, 310, 50, 30)]))[0], "#f8cb50")
+    save(s.finish((256, 256), rim=0), "rug-round.webp", quality=84)
 
 
 def decor():
-    """five wall-decor sprites in one 640x128 atlas: clock, calendar, photo, poster, mirror"""
+    """clock, calendar, family photo, poster, mirror: one 640 x 128 strip"""
     C = 256
-    p = Watercolor(C * 5, C, seed=505, paper_tone=PAPER_HEX)
-    p.paper()
-    alpha = np.zeros((C, C * 5), np.float32)
-
-    def frame(x0, y0, x1, y1, col, strength=0.85):
-        m = poly(p, [(x0, y0), (x1, y0), (x1, y1), (x0, y1)], soft=1.2, ragged=0.08)
-        p.glaze(m, hexc(col), strength, edge=0.7, gran=0.4)
-        return m
-
-    # 0 wall clock
-    cx = C * 0.5
-    m = ellipse(p, cx, C / 2, C * 0.42, C * 0.42, 1.5)
-    p.glaze(m, hexc("#7a4a33"), 0.85, edge=0.6, gran=0.4)
-    face = ellipse(p, cx, C / 2, C * 0.34, C * 0.34, 1.5)
-    p.lift(face, 1.0)
-    p.glaze(face, MOON_CREAM, 0.7, edge=0.4)
+    A = Image.new("RGBA", (C * 5, C))
+    s = Sprite(C, C, 21)
+    s.oval(128, 128, 108, 108, "#ec3f22"); s.oval(128, 128, 84, 84, "#fbf0d6", shade=0.1)
     for k in range(12):
-        a = k / 12 * 2 * np.pi
-        p.line([(cx + np.cos(a) * C * 0.28, C / 2 + np.sin(a) * C * 0.28), (cx + np.cos(a) * C * 0.31, C / 2 + np.sin(a) * C * 0.31)], 3, INK, 0.8)
-    p.line([(cx, C / 2), (cx, C / 2 - C * 0.22)], 5, INK, 0.9)
-    p.line([(cx, C / 2), (cx + C * 0.14, C / 2 + C * 0.06)], 5, INK, 0.9)
-    alpha = np.maximum(alpha, m)
-
-    # 1 calendar
-    x = C * 1
-    m = frame(x + C * 0.2, C * 0.12, x + C * 0.8, C * 0.9, "#f3ead6", 0.5)
-    frame(x + C * 0.2, C * 0.12, x + C * 0.8, C * 0.36, "#d9573f", 0.85)
+        a = k * np.pi / 6
+        s.dot(128 + np.cos(a) * 68, 128 + np.sin(a) * 68, 6 if k % 3 == 0 else 3.5, "#2a1c2e")
+    s.ink([(128, 128), (128, 76)], 9); s.ink([(128, 128), (164, 144)], 9); s.dot(128, 128, 9, "#f8cb50")
+    A.paste(s.finish(), (0, 0))
+    s = Sprite(C, C, 22)
+    s.shape(soft_corners([(48, 30), (208, 30), (208, 232), (48, 232)], None, 12), "#fbf0d6")
+    s.shape(soft_corners([(48, 30), (208, 30), (208, 92), (48, 92)], (0, 1), 12), "#1566cc", line=0)
+    s.flat(s.mask(np.vstack([ell(128, 61, 20, 20, 40, 320, 24), ell(138, 61, 15, 15, 310, 50, 18)]))[0], "#f8cb50")
     for r in range(4):
         for k in range(5):
-            gx, gy = x + C * (0.27 + k * 0.105), C * (0.46 + r * 0.11)
-            p.glaze(ellipse(p, gx, gy, 6, 6, 1), INK, 0.5)
-    p.line([(x + C * 0.5, C * 0.05), (x + C * 0.5, C * 0.14)], 3, INK, 0.8)
-    alpha = np.maximum(alpha, m)
+            s.dot(74 + k * 27, 118 + r * 29, 8, "#ec3415" if (r, k) == (2, 3) else "#7cb9ee")
+    A.paste(s.finish(), (C, 0))
+    s = Sprite(C, C, 23)
+    s.shape(soft_corners([(30, 36), (226, 36), (226, 220), (30, 220)], None, 12), "#d98442")
+    s.shape([(54, 60), (202, 60), (202, 196), (54, 196)], "#7cb9ee", shade=0, light=0)
+    s.flat(s.mask([(54, 160), (120, 146), (202, 164), (202, 196), (54, 196)])[0], "#4fae52")
+    for x, y, c, h in ((98, 170, "#ef5d8c", "#2a1a17"), (150, 164, "#f3c02c", "#b5482a")):
+        s.oval(x, y, 22, 27, c, line=0); s.oval(x, y - 42, 21, 20, "#f7c49f", line=0); s.blob([(x - 23, y - 44), (x - 14, y - 64), (x + 14, y - 64), (x + 23, y - 44), (x, y - 54)], h, line=0)
+        s.dot(x - 7, y - 40, 2.6, "#1c1226"); s.dot(x + 7, y - 40, 2.6, "#1c1226")
+    A.paste(s.finish(), (C * 2, 0))
+    s = Sprite(C, C, 24)
+    s.shape(soft_corners([(54, 18), (202, 18), (202, 238), (54, 238)], None, 8), "#0a2a60")
+    s.flat(s.mask([(54, 120), (202, 100), (202, 238), (54, 238)])[0], "#0763bd")
+    s.oval(128, 92, 40, 40, "#f8cb50", line=0, shade=0.1)
+    s.flat(s.mask([(54, 206), (100, 176), (150, 200), (202, 170), (202, 238), (54, 238)])[0], "#1f5a3e")
+    for x, y in ((78, 44), (184, 52), (86, 140), (176, 150), (70, 90)):
+        s.flat(s.mask(star_pts(x, y, 9))[0], "#fff8ea")
+    A.paste(s.finish(), (C * 3, 0))
+    s = Sprite(C, C, 25)
+    s.oval(128, 128, 84, 110, "#f0a92a"); s.oval(128, 128, 64, 90, "#bfe3f7", shade=0)
+    s.flat(s.mask([(92, 100), (112, 74), (150, 168), (132, 190)])[0], "#ffffff", 0.85)
+    A.paste(s.finish(), (C * 4, 0))
+    save(A, "decor-atlas.webp", quality=86, size=(640, 128))
 
-    # 2 photo frame (two little stick people + moon)
-    x = C * 2
-    m = frame(x + C * 0.15, C * 0.15, x + C * 0.85, C * 0.85, "#b8864e", 0.9)
-    inner = poly(p, [(x + C * 0.24, C * 0.24), (x + C * 0.76, C * 0.24), (x + C * 0.76, C * 0.76), (x + C * 0.24, C * 0.76)], soft=1)
-    p.lift(inner, 1.0)
-    p.glaze(inner, PERIWINKLE, 0.6, edge=0.6, gran=0.5)
-    p.glaze(ellipse(p, x + C * 0.62, C * 0.36, 16, 16, 1), MOON_CREAM, 0.9)
-    for k, col in enumerate(["#f2a65a", "#6fb3e0"]):
-        bx = x + C * (0.38 + 0.16 * k)
-        p.glaze(blob(p, bx, C * 0.62, 18, 26, soft=1.5), hexc(col), 0.85, edge=0.6)
-        p.glaze(ellipse(p, bx, C * 0.5, 12, 12, 1), hexc("#f3c9a5"), 0.85)
-    alpha = np.maximum(alpha, m)
 
-    # 3 poster (moon + stars)
-    x = C * 3
-    m = frame(x + C * 0.22, C * 0.08, x + C * 0.78, C * 0.92, "#3a4c9a", 0.85)
-    p.glaze(poly(p, [(x + C * 0.22, C * 0.08), (x + C * 0.78, C * 0.08), (x + C * 0.78, C * 0.5), (x + C * 0.22, C * 0.5)]), MIDNIGHT, 0.6, edge=0.3)
-    moon = ellipse(p, x + C * 0.5, C * 0.42, 34, 34, 1.5)
-    p.lift(moon, 1.0)
-    p.glaze(moon, HONEY, 0.8, edge=0.5)
-    for _ in range(9):
-        sx, sy = x + p.rng.uniform(C * 0.27, C * 0.73), p.rng.uniform(C * 0.14, C * 0.85)
-        p.lift(ellipse(p, sx, sy, 3.5, 3.5, 0.8), 1.0)
-    alpha = np.maximum(alpha, m)
-
-    # 4 round mirror
-    x = C * 4
-    m = ellipse(p, x + C * 0.5, C * 0.5, C * 0.3, C * 0.4, 1.5)
-    p.glaze(m, hexc("#c49a5a"), 0.85, edge=0.6)
-    gl = ellipse(p, x + C * 0.5, C * 0.5, C * 0.24, C * 0.34, 1.5)
-    p.lift(gl, 1.0)
-    p.glaze(gl, hexc("#bcd2e6"), 0.6, edge=0.7, gran=0.3)
-    sheen = poly(p, [(x + C * 0.38, C * 0.3), (x + C * 0.46, C * 0.26), (x + C * 0.6, C * 0.66), (x + C * 0.52, C * 0.7)], soft=4)
-    p.lift(sheen, 0.7)
-    alpha = np.maximum(alpha, m)
-
-    im = to_rgb(p).convert("RGBA")
-    a = np.asarray(im).copy()
-    a[..., 3] = (np.clip(alpha * 1.2, 0, 1) * 255).astype(np.uint8)
-    save(Image.fromarray(a, "RGBA"), "decor-atlas.webp", quality=84, size=(640, 128))
+def window():
+    """night outside: one painted window, used for every window in the house"""
+    s = Sprite(256, 320, 31)
+    s.shape(soft_corners([(6, 6), (250, 6), (250, 314), (6, 314)], None, 14), "#fbf0d6")
+    s.shape([(28, 28), (228, 28), (228, 292), (28, 292)], "#0b4fae", shade=0, light=0)
+    s.flat(s.mask([(28, 28), (228, 28), (228, 110), (28, 130)])[0], "#0a3274")
+    s.flat(s.mask(curve([(28, 236), (90, 216), (160, 240), (228, 214), (228, 292), (28, 292)]))[0], "#0f5a4a")
+    s.flat(s.mask(np.vstack([ell(172, 84, 32, 32, 45, 315, 30), ell(188, 84, 24, 24, 300, 60, 24)]))[0], "#f8cb50")
+    for x, y, r in ((58, 60, 8), (96, 108, 6), (60, 178, 7), (200, 170, 7), (106, 48, 5)):
+        s.flat(s.mask(star_pts(x, y, r))[0], "#fff8ea")
+    s.ink([(128, 28), (128, 292)], 13, "#fbf0d6"); s.ink([(28, 160), (228, 160)], 13, "#fbf0d6")
+    save(s.finish(), "window.webp", quality=84, size=(128, 160))
 
 
 if __name__ == "__main__":
-    wood()
-    tiles()
-    grass()
-    plaster()
-    rug()
-    decor()
+    wood(); tiles(); grass(); wall(); paper(); rug(); decor(); window()

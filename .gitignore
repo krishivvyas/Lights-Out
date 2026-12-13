@@ -15,3 +15,5 @@ screenshots/
 prompt.md
 CLAUDE.md
 game-ideas.txt
+__pycache__/
+*.pyc

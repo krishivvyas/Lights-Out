@@ -39,10 +39,10 @@ const meter = () => page.evaluate(async () => {
 });
 const skipFrom = (p) => page.evaluate((ph) => { const e = window.__lo.transport.engine; if (e.phase === ph) e.phaseT = 0.01; }, p);
 const music = [];
-await page.mouse.click(300, 300);
+await page.mouse.click(700, 40); // empty sky: unlocks sound without pressing a button
 await sleep(2500);
 music.push(await meter());
-await page.evaluate(() => [...document.querySelectorAll("button")].find((b) => b.textContent.includes("PRACTICE")).click());
+await page.evaluate(() => [...document.querySelectorAll("button")].find((b) => b.textContent.toUpperCase().includes("PRACTICE")).click());
 await sleep(1500);
 music.push(await meter());
 await skipFrom("reveal"); await sleep(300);

@@ -16,6 +16,7 @@
     "test:voice": "node scripts/voice-test.mjs",
     "test:audio": "node scripts/audio-test.mjs",
     "test:ui": "node scripts/ui-test.mjs",
+    "test:phone": "node scripts/phone-test.mjs",
     "deploy:server": "wrangler deploy",
     "deploy:client": "npm run build && wrangler pages deploy dist --project-name lights-out"
   },
