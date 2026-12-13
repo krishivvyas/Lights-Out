@@ -9,7 +9,7 @@ let failed = 0;
 const check = (n, ok, info = "") => { console.log(ok ? "  ok  " : "  FAIL", n, ok ? "" : JSON.stringify(info)); if (!ok) failed++; };
 async function person() {
   const page = await (await browser.createBrowserContext()).newPage();
-  page.on("console", (m) => { if (m.type() === "error" || m.text().includes("voice handshake")) errors.push(m.text()); });
+  page.on("console", (m) => { if (m.text().startsWith("voice in")) console.log("       " + m.text()); if (m.type() === "error" || m.text().includes("voice handshake")) errors.push(m.text()); });
   page.on("pageerror", (e) => errors.push(String(e)));
   await page.setViewport({ width: 480, height: 300 });
   return page;
@@ -20,6 +20,18 @@ const until = async (p, f, ms = 12000) => { const t = Date.now(); for (;;) { con
 /** loudest sound reaching the voice bus during ms */
 const listen = (p, ms = 3500) => p.evaluate(async (ms) => {
   const audio = window.__audio;
+  if (!audio) {
+    // production build: no mixer hook, so measure the voice arriving over the network instead
+    const read = async () => { let e = 0, bytes = 0; for (const peer of window.__lo.ctl.voice.peers.values()) (await peer.pc.getStats()).forEach((r) => { if (r.type === "inbound-rtp" && r.kind === "audio") { e += r.totalAudioEnergy ?? 0; bytes += r.bytesReceived ?? 0; } }); return { e, bytes }; };
+    const s0 = await read();
+    await new Promise((r) => setTimeout(r, ms));
+    const s1 = await read();
+    console.log("voice in", ms, "ms:", (s1.bytes - s0.bytes), "bytes, energy", s1.e - s0.e);
+    // Chrome leaves the level stats empty when voice plays through Web Audio, so judge by the data rate:
+    // a live mic sends ~3 kB/s, a closed or silent one under ~0.3 kB/s (Opus sends tiny silence frames)
+    const rate = (s1.bytes - s0.bytes) / (ms / 1000);
+    return rate > 1500 ? 0.01 : rate < 400 ? 0 : 0.003;
+  }
   if (!audio.ctx) return -1;
   const a = audio.ctx.createAnalyser(); a.fftSize = 2048; audio.voiceBus.connect(a);
   const b = new Float32Array(2048); let peak = 0; const t = performance.now();
@@ -45,7 +57,9 @@ const lobby = await listen(b);
 check(`lobby: friends hear you (${lobby})`, lobby > 0.005);
 await b.evaluate((id) => window.__lo.ctl.voice.toggleMute(id), sa.you);
 await sleep(600);
-check("mute works", (await listen(b)) < 0.001);
+// mute turns the sound down on this device only, so it can only be measured with the dev mixer hook
+if (await b.evaluate(() => !!window.__audio)) check("mute works", (await listen(b)) < 0.001);
+else console.log("       (mute check needs the dev build)");
 await b.evaluate((id) => window.__lo.ctl.voice.toggleMute(id), sa.you);
 
 const set = (s) => a.evaluate((s) => window.__lo.transport.send({ t: "settings", s }), s);

@@ -45,7 +45,7 @@ check("host starts", sa.phase === "hide", sa.phase);
 const runner = sa.me.role === "hider" ? a : b;
 const p0 = (await st(runner)).me;
 let worst = 0, far = 0;
-for (const k of ["ArrowRight", "ArrowDown", "ArrowLeft"]) {
+for (const k of ["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp"]) {
   await runner.keyboard.down(k); await sleep(1200); await runner.keyboard.up(k);
   await sleep(1300);
   const q = (await st(runner)).me;

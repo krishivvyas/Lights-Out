@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "vite",
     "server:dev": "wrangler dev --port 1999",
+    "dev:lan": "vite --host",
+    "server:lan": "wrangler dev --port 1999 --ip 0.0.0.0",
     "build": "tsc -p tsconfig.app.json --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc -p tsconfig.app.json --noEmit && tsc -p tsconfig.server.json --noEmit && tsc -p tsconfig.node.json --noEmit",
@@ -18,8 +20,7 @@
     "test:ui": "node scripts/ui-test.mjs",
     "test:phone": "node scripts/phone-test.mjs",
     "test:powers": "node scripts/powers-test.mjs",
-    "deploy:server": "wrangler deploy",
-    "deploy:client": "npm run build && wrangler pages deploy dist --project-name lights-out"
+    "deploy": "npm run build && wrangler deploy"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",

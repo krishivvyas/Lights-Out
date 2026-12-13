@@ -4,6 +4,12 @@
   "main": "server/index.ts",
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["nodejs_compat"],
+  // one Worker serves both: the built game (dist/, any unknown path falls back to index.html) and the game server under /parties/
+  "assets": {
+    "directory": "dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/parties/*"]
+  },
   "durable_objects": {
     "bindings": [
       { "name": "Room", "class_name": "Room" },

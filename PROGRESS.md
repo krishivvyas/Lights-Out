@@ -29,13 +29,16 @@
 ## Current state
 - Next: try it on real phones (iPhone Safari + an Android) over the local network, then Phase 14 (deploy, with approval).
 - Last verified commands (2026-12-13): npm run typecheck ✅ | npm test ✅ (59) | npm run sim ✅ (normal 46.3%) | test:ui, test:ws, test:online, test:audio, test:phone, test:powers ✅ | play-test ✅ (0 console errors)
-- test:online failed once at "walking works online" (start spot hemmed in on one random house), then passed twice: watch for it.
+- test:online "walking works online" flake fixed: ~0.5% of hider start spots can only be left upwards (never fully trapped: 0 of 2,000 checked), the test now tries all four directions.
+- Stopping a wrangler dev task leaves its node + workerd.exe running (and it respawns workerd): end the wrangler node process too, or a stale server keeps :1999 and requests hang ~45 s.
+- Phones on the LAN: `npm run dev:lan` + `npm run server:lan` (README "Check on real devices"); mic needs HTTPS so voice is only testable after deploy.
 - Known issues / TODO: ESLint/Prettier not installed yet; browser tests read window.__lo and window.__audio (dev only)
 
 ## Running / deployed
 - Local: client :5173 (npx vite), server :1999 (npm run server:dev; add `--persist-to <folder outside OneDrive>` if .wrangler gets locked)
-- Prod server: not deployed | Prod client: not deployed
-- Secrets set: none
+- LIVE (2026-12-13, with the user's OK): https://lights-out.chapaa.workers.dev — one Worker = game pages (dist/, SPA fallback) + game server (/parties/*). Redeploy: `npm run deploy`. `.env.local` holds VITE_SERVER_HOST (git-ignored).
+- Live checks: test:online ✅, test:voice ✅ (BASE_URL=https://lights-out.chapaa.workers.dev; in production the voice test measures the incoming data rate, mute is only checked on the dev build). No TURN relay set yet: voice may fail on strict networks (some mobile data).
+- Secrets set (live Worker): ADMIN_KEY (2026-12-13; copy kept in .dev.vars, git-ignored). TURN_KEY_ID / TURN_KEY_API_TOKEN: NOT set — Cloudflare Realtime TURN asks for a card (2026-12-13), which breaks the no-card rule. Voice runs on STUN only (direct connections); some strict networks may get no voice. A relay would need a provider whose free tier truly needs no card (check first, ask the user).
 
 ## Architecture notes
 - shared/engine.ts (authoritative sim), shared/views.ts (redaction: seeker only gets props it can currently see; client keeps a "remembered props" map), shared/bots.ts (bots use buildView/eventsFor only), shared/simcore.ts (sim + checkSeekerView leak checker, also used by vitest).

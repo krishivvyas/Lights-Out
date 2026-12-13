@@ -119,14 +119,14 @@ python art/src/build_all.py   # about 8 minutes; needs numpy, Pillow and the cla
 
 ## Deploying
 
-Both parts fit Cloudflare's free tier.
+One Cloudflare Worker (free tier) serves both the game pages and the game server (`/parties/…`, Durable Objects).
 
 ```bash
 npx wrangler login
-npm run deploy:server                  # prints the server address
-# put that address in .env.local as VITE_SERVER_HOST, without https://
-npm run deploy:client
+npm run deploy        # builds the game, then deploys it; prints the address
 ```
+
+The first time, put that address in `.env.local` as `VITE_SERVER_HOST=<name>.<account>.workers.dev` (no `https://`) and run `npm run deploy` again, so the game knows where its server is.
 
 Optional server secrets, set with `npx wrangler secret put NAME`:
 
@@ -136,6 +136,8 @@ Optional server secrets, set with `npx wrangler secret put NAME`:
 | `TURN_KEY_ID`, `TURN_KEY_API_TOKEN` | Cloudflare TURN relay, for players whose networks block direct voice connections. |
 
 ## Check on real devices
+
+To try it on phones on your home Wi-Fi, run `npm run dev:lan` and `npm run server:lan` (instead of `dev` and `server:dev`), then open the "Network" address Vite prints (like `http://192.168.1.20:5173`) on the phone. Windows may ask to let Node through the firewall: allow it for private networks only. Phones only allow the microphone on HTTPS pages, so voice chat shows as unavailable this way; everything else works. Voice on phones is checked after deploying (Phase 14).
 
 Automated tests can't cover these:
 
