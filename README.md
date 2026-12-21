@@ -66,7 +66,7 @@ npm run server:dev   # the game server: http://127.0.0.1:1999 (second terminal)
 
 **Practice** and **How to Play** need only the first command, because the whole game runs inside the browser. Quick Join and rooms also need the server.
 
-In development the page looks for the server on port 1999 of the same computer. For a deployed build, copy `.env.example` to `.env.local` and set `VITE_SERVER_HOST`.
+In development the page looks for the server on port 1999 of the same computer. A deployed build uses its own address.
 
 ## Tests
 
@@ -82,6 +82,7 @@ In development the page looks for the server on port 1999 of the same computer. 
 | `npm run test:ui` | Menus, settings and the whole tutorial (needs `dev`) |
 | `npm run test:phone` | Phone sizes, finger-sized buttons, offline Practice (needs `npm run build` and `npx vite preview --port 4173`) |
 | `npm run test:powers` | Teleport map, toys, landing light, Saint halo and revive in Practice (needs `dev`) |
+| `npm run test:persist` | Game tag, XP and mission progress are still there after closing and reopening the browser (needs `dev`, or `BASE_URL=<site>`) |
 | `node scripts/play-test.mjs` | A whole practice match, with screenshots (needs `dev`) |
 | `node scripts/creep-test.mjs` | Walking while disguised, and the mic meter (needs `dev`) |
 
@@ -129,7 +130,7 @@ npx wrangler login
 npm run deploy        # builds the game, then deploys it; prints the address
 ```
 
-The first time, put that address in `.env.local` as `VITE_SERVER_HOST=<name>.<account>.workers.dev` (no `https://`) and run `npm run deploy` again, so the game knows where its server is.
+The deployed game talks to the server at its own address, so it keeps working if the address or domain changes. `VITE_SERVER_HOST` is only needed if the server runs somewhere else.
 
 ### Sign-in (optional)
 

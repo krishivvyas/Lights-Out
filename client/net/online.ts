@@ -3,8 +3,9 @@ import PartySocket from "partysocket";
 import type { ClientMsg, ServerMsg } from "../../shared/types";
 import { Emitter, type Listener, type Transport } from "./transport";
 
-/** set VITE_SERVER_HOST for a deployed build; local dev talks to `npm run server:dev` */
-export const SERVER_HOST: string = import.meta.env.VITE_SERVER_HOST || (import.meta.env.DEV ? `${location.hostname}:1999` : "");
+/** where the game server is: VITE_SERVER_HOST if set; local dev talks to `npm run server:dev`;
+ *  a deployed build is served by the same Worker as the server, so it uses its own address */
+export const SERVER_HOST: string = import.meta.env.VITE_SERVER_HOST || (import.meta.env.DEV ? `${location.hostname}:1999` : location.host);
 const local = /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(SERVER_HOST);
 const matchmaker = () => `${local ? "http" : "https"}://${SERVER_HOST}/parties/matchmaker/main`;
 

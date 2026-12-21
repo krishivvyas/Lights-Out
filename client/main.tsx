@@ -10,6 +10,8 @@ if (import.meta.env.PROD && "serviceWorker" in navigator)
 
 // signed in before (or just back from Google)? keep progress in step with the account
 void cloud.init();
+// ask the browser to keep the save (game tag, XP, missions) even when space runs low; it may say no, which is fine
+void navigator.storage?.persist?.().catch(() => false);
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

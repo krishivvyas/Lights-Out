@@ -37,9 +37,10 @@
 
 ## Running / deployed
 - Local: client :5173 (npx vite), server :1999 (npm run server:dev; add `--persist-to <folder outside OneDrive>` if .wrangler gets locked)
-- LIVE (2026-12-13, with the user's OK): https://lightout.chapaa.workers.dev — one Worker = game pages (dist/, SPA fallback) + game server (/parties/*). Redeploy: `npm run deploy`. `.env.local` holds VITE_SERVER_HOST (git-ignored).
+- LIVE (2026-12-13, with the user's OK): https://lightout.chapaa.workers.dev — one Worker = game pages (dist/, SPA fallback) + game server (/parties/*). Redeploy: `npm run deploy`. The deployed client uses `location.host` for the server (2026-12-21), so address/domain changes need no rebuild; VITE_SERVER_HOST in `.env.local` is now empty.
 - Live checks: test:online ✅, test:voice ✅ (BASE_URL=https://lightout.chapaa.workers.dev; in production the voice test measures the incoming data rate, mute is only checked on the dev build). No TURN relay set yet: voice may fail on strict networks (some mobile data).
 - Renamed 2026-12-13 (user request): Worker `lightout` → https://lightout.chapaa.workers.dev (ADMIN_KEY copied to it). A real domain (lightout.com etc.) costs money, so not used. The OLD Worker `lights-out` (lights-out.chapaa.workers.dev) still runs the previous version: ask the user before deleting it.
+- 2026-12-21: user asked to change the account subdomain `chapaa` → `lightoutplay` (target https://lightout.lightoutplay.workers.dev). The API refuses renames ("Account already has an associated subdomain"), so the user changes it in the dashboard (Workers & Pages → Account details → Subdomain). Then update README play link + the URLs here.
 - Secrets set (live Worker): ADMIN_KEY (2026-12-13; copy kept in .dev.vars, git-ignored). TURN_KEY_ID / TURN_KEY_API_TOKEN: NOT set — Cloudflare Realtime TURN asks for a card (2026-12-13), which breaks the no-card rule. Voice runs on STUN only (direct connections); some strict networks may get no voice. A relay would need a provider whose free tier truly needs no card (check first, ask the user).
 
 ## Architecture notes

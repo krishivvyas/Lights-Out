@@ -19,6 +19,7 @@
     "test:audio": "node scripts/audio-test.mjs",
     "test:ui": "node scripts/ui-test.mjs",
     "test:phone": "node scripts/phone-test.mjs",
+    "test:persist": "node scripts/persist-test.mjs",
     "test:powers": "node scripts/powers-test.mjs",
     "deploy": "npm run build && wrangler deploy"
   },
