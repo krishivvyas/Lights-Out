@@ -4,7 +4,7 @@
 
 **Hide as anything. Seek in the dark. Don't laugh.**
 
-▶ **Play now: https://lightout.chapaa.workers.dev**
+▶ **Play now: https://lightout.lightoutplay.workers.dev**
 
 A multiplayer hide-and-seek game for the browser, on phones and computers. Hiders turn into cushions, kettles and potted plants in a picture-book house. The seekers walk through the dark with torches, looking for the cushion that wasn't there before. Some hiders get secret powers: teleport, squeaky toys, or bringing a friend back. If you use your microphone, the seeker can hear you giggle.
 

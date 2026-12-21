@@ -6,7 +6,7 @@ import { S } from "./strings";
 export default function AccountCard() {
   const st = useSyncExternalStore(cloud.subscribe, cloud.get);
   const A = S.account;
-  if (st.status === "off") return <div className="account-card paper is-off"><p>{A.off}</p></div>;
+  if (st.status === "off") return null; // sign-in not set up (no Supabase keys): show nothing
   if (st.status === "in") {
     return (
       <div className="account-card paper is-in">
