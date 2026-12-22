@@ -66,3 +66,7 @@
   - Phones (`SMALL_SCREEN`, short side < 500 px): half-size kid sheets in the 3D game (`kid-N-s.webp`, art/src/small_sheets.py, now in build_all.py; 8.6 → 2.2 MB GPU memory each), no antialiasing, medium quality dpr 1.5 → 1.25, PCFShadowMap set explicitly (PCFSoft was removed from three.js). Menus keep the full sheets.
   - Reveal card on sideways phones: card left, text right; emote buttons hidden during the reveal (they ran over the class hint).
   - The "lag" online was largely this network: ~125 ms ping to Cloudflare SIN plus frequent 1 s connect stalls, even for static files.
+- 2026-12-22 controls (user: "controls feel clunky, doors are difficult"):
+  - Doors: `moveBody` (shared/grid.ts, used by server, prediction and bots) now has corner help: pushing mostly along one axis into a wall edge with an open tile beside it (≤ 0.45 m + body radius off the opening's centre) slides you sideways into it. 4 new grid tests (off-centre doorways both ways, plain wall still stops you, 4000-step fuzz never ends inside a wall); with the help disabled the doorway tests fail.
+  - Practice: the Predictor now runs for the local transport too (rtt 0), so your kid moves on every frame instead of easing toward 20 Hz snapshots; your own predicted kid is drawn exactly (`EntityDraw.exact`) instead of eased (k = 14/s).
+  - sim after the change: easy 59.9%, normal 44.7% (1000 rounds; 45.6% over 3000), hard 36.5%, 0 violations, 0 leaks. Frame-by-frame smoothness not measurable here (software GL ≈ 5 fps).

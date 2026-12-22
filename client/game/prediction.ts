@@ -1,5 +1,5 @@
 /**
- * Online only: move your own kid immediately with the shared collision code, then quietly pull it toward what the
+ * Online and in Practice: move your own kid immediately with the shared collision code, then quietly pull it toward what the
  * server says. The server answer is compared with where we were one round trip ago, not with where we are now.
  */
 import { moveBody, type Grid } from "../../shared/grid";

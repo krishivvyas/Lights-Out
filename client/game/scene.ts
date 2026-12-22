@@ -17,6 +17,8 @@ export interface EntityDraw {
   id: string;
   x: number;
   y: number;
+  /** already smooth (your own predicted kid): draw exactly here instead of easing toward it */
+  exact?: boolean;
   dir: number;
   color: number;
   /** outfit, see shared/cosmetics.ts */
@@ -338,7 +340,7 @@ export class GameScene {
       ch.setHat(e.look.hat);
       const pos = ch.root.position;
       const dx = e.x - pos.x, dz = e.y - pos.z;
-      if (dx * dx + dz * dz > 4) pos.set(e.x, 0, e.y);
+      if (e.exact || dx * dx + dz * dz > 4) pos.set(e.x, 0, e.y);
       else { pos.x += dx * k; pos.z += dz * k; }
       ch.update(dt, { moving: e.moving, role: e.role, ghost: e.role === "ghost", caught: e.caught, stun: e.stun, talk: e.talk, dir: e.dir, cheer: e.cheer });
       // caught: when the kid bursts out with a "!", throw ghostly sparkles once (unless a jittering prop will)

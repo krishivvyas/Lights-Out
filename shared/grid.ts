@@ -41,6 +41,8 @@ const EPS = 1e-6;
 /**
  * Move an axis-aligned square body (half-size r) by (dx, dy) with axis-separated collision.
  * Returns the new position. Never ends up overlapping a solid tile if it started outside one.
+ * Corner help: pushing mostly along one axis into a wall corner with an opening right beside it (a doorway
+ * entered a little off-centre) slides the body sideways toward the opening instead of stopping it dead.
  */
 export function moveBody(g: Grid, p: Vec, dx: number, dy: number, r: number, solidFn = isSolid): Vec {
   let { x, y } = p;
@@ -49,34 +51,68 @@ export function moveBody(g: Grid, p: Vec, dx: number, dy: number, r: number, sol
   const sx = dx / steps;
   const sy = dy / steps;
   for (let s = 0; s < steps; s++) {
-    if (sx !== 0) {
-      let nx = x + sx;
-      const y0 = Math.floor(y - r + EPS);
-      const y1 = Math.floor(y + r - EPS);
-      if (sx > 0) {
-        const tx = Math.floor(nx + r - EPS);
-        for (let ty = y0; ty <= y1; ty++) if (solidFn(g, tx, ty)) { nx = Math.min(nx, tx - r); }
-      } else {
-        const tx = Math.floor(nx - r + EPS);
-        for (let ty = y0; ty <= y1; ty++) if (solidFn(g, tx, ty)) { nx = Math.max(nx, tx + 1 + r); }
-      }
-      x = nx;
-    }
-    if (sy !== 0) {
-      let ny = y + sy;
-      const x0 = Math.floor(x - r + EPS);
-      const x1 = Math.floor(x + r - EPS);
-      if (sy > 0) {
-        const ty = Math.floor(ny + r - EPS);
-        for (let tx = x0; tx <= x1; tx++) if (solidFn(g, tx, ty)) { ny = Math.min(ny, ty - r); }
-      } else {
-        const ty = Math.floor(ny - r + EPS);
-        for (let tx = x0; tx <= x1; tx++) if (solidFn(g, tx, ty)) { ny = Math.max(ny, ty + 1 + r); }
-      }
-      y = ny;
-    }
+    let bx = false, by = false;
+    if (sx !== 0) { const nx = stepX(g, x, y, sx, r, solidFn); bx = nx !== x + sx; x = nx; }
+    if (sy !== 0) { const ny = stepY(g, x, y, sy, r, solidFn); by = ny !== y + sy; y = ny; }
+    // corner help, only when the push is mostly along the blocked axis
+    if (bx && Math.abs(sy) < Math.abs(sx) * 0.5) y = stepY(g, x, y, nudge(g, x, y, sx, r, solidFn, true, Math.abs(sx)), r, solidFn);
+    else if (by && Math.abs(sx) < Math.abs(sy) * 0.5) x = stepX(g, x, y, nudge(g, x, y, sy, r, solidFn, false, Math.abs(sy)), r, solidFn);
   }
   return { x, y };
+}
+
+/** how far to never get nudged: more than this off the opening's centre is a real wall, not a door frame */
+const CORNER_REACH = 0.45;
+
+function stepX(g: Grid, x: number, y: number, sx: number, r: number, solidFn: typeof isSolid): number {
+  let nx = x + sx;
+  const y0 = Math.floor(y - r + EPS);
+  const y1 = Math.floor(y + r - EPS);
+  if (sx > 0) {
+    const tx = Math.floor(nx + r - EPS);
+    for (let ty = y0; ty <= y1; ty++) if (solidFn(g, tx, ty)) { nx = Math.min(nx, tx - r); }
+  } else {
+    const tx = Math.floor(nx - r + EPS);
+    for (let ty = y0; ty <= y1; ty++) if (solidFn(g, tx, ty)) { nx = Math.max(nx, tx + 1 + r); }
+  }
+  return nx;
+}
+
+function stepY(g: Grid, x: number, y: number, sy: number, r: number, solidFn: typeof isSolid): number {
+  let ny = y + sy;
+  const x0 = Math.floor(x - r + EPS);
+  const x1 = Math.floor(x + r - EPS);
+  if (sy > 0) {
+    const ty = Math.floor(ny + r - EPS);
+    for (let tx = x0; tx <= x1; tx++) if (solidFn(g, tx, ty)) { ny = Math.min(ny, ty - r); }
+  } else {
+    const ty = Math.floor(ny - r + EPS);
+    for (let tx = x0; tx <= x1; tx++) if (solidFn(g, tx, ty)) { ny = Math.max(ny, ty + 1 + r); }
+  }
+  return ny;
+}
+
+/**
+ * Blocked while moving `s` along one axis (alongX: moving in x): if the tile row/column the body overlaps
+ * next to the blocking one is open (and open where the body stands), return a sideways step toward its centre,
+ * at most `max` long. 0 when there's nothing to slide into.
+ */
+function nudge(g: Grid, x: number, y: number, s: number, r: number, solidFn: typeof isSolid, alongX: boolean, max: number): number {
+  const along = alongX ? x : y, across = alongX ? y : x;
+  // the tile line just past the body's leading edge
+  const ahead = s > 0 ? Math.floor(along + r + 0.02) : Math.floor(along - r - 0.02);
+  const here = Math.floor(along);
+  const open = (a: number, c: number) => !(alongX ? solidFn(g, a, c) : solidFn(g, c, a));
+  const c0 = Math.floor(across - r + EPS), c1 = Math.floor(across + r - EPS);
+  let best = 0, bestD = Infinity;
+  for (let c = c0 - 1; c <= c1 + 1; c++) {
+    if (!open(ahead, c) || !open(here, c)) continue;
+    const d = c + 0.5 - across;
+    if (Math.abs(d) > CORNER_REACH + r) continue;
+    if (Math.abs(d) < Math.abs(bestD)) { bestD = d; best = d; }
+  }
+  if (!Number.isFinite(bestD) || Math.abs(best) < 1e-4) return 0;
+  return Math.sign(best) * Math.min(max, Math.abs(best));
 }
 
 /** True if a square body at p overlaps any solid tile. */

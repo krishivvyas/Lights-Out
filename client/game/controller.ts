@@ -162,7 +162,8 @@ export class GameController {
   private applyView(v: View) {
     const prev = this.view;
     this.view = v;
-    if (this.transport.kind === "online") this.predictor.server(v, performance.now() / 1000, this.transport.rtt ?? 0.1);
+    // your own kid moves the moment you push, online and in Practice (the game itself only updates 20 times a second)
+    this.predictor.server(v, performance.now() / 1000, this.transport.kind === "online" ? (this.transport.rtt ?? 0.1) : 0);
     if (prev && prev.phase !== v.phase) {
       if (v.phase === "reveal") this.store.set({ summary: null, match: null });
       if (v.phase === "lobby") this.store.set({ summary: null, match: null });
@@ -320,9 +321,10 @@ export class GameController {
       const over = v.phase === "roundEnd" || v.phase === "matchEnd", won = this.store.state.summary?.seekerWon;
       for (let p of v.players) {
         if (p.dis) continue; // drawn as its prop
-        if (ahead && p.id === v.you.id) p = { ...p, x: ahead.x, y: ahead.y, moving: walking, dir: walking ? Math.atan2(mv.y, mv.x) : p.dir };
+        const own = !!ahead && p.id === v.you.id;
+        if (own) p = { ...p, x: ahead.x, y: ahead.y, moving: walking, dir: walking ? Math.atan2(mv.y, mv.x) : p.dir };
         ents.push({
-          id: p.id, x: p.x, y: p.y, dir: p.dir, color: this.colors.get(p.id) ?? 0, look: this.look(p.id), role: p.role,
+          id: p.id, x: p.x, y: p.y, exact: own, dir: p.dir, color: this.colors.get(p.id) ?? 0, look: this.look(p.id), role: p.role,
           cheer: over && won !== undefined && (p.role === "seeker") === won && p.role !== "spectator" && (won || p.role === "hider"),
           moving: !!p.moving, caught: p.caught ?? 0, stun: p.stun ?? 0, talk: p.talk ?? 0,
           battery: p.id === v.you.id ? v.you.battery : 100,
