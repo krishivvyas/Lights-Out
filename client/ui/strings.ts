@@ -114,6 +114,8 @@ export const S = {
   reported: "Thanks, reported.",
   close: "Close",
   picture: "Picture quality",
+  /** live readout in Settings during a game: frames per second, and the delay to the server online */
+  speedInfo: (fps: number, ms: number | null) => `${fps} frames/s${ms === null ? "" : ` · ${ms} ms to server`}`,
   quality: { auto: "Auto", low: "Low", medium: "Medium", high: "High" },
   calm: "Less movement and shaking",
   safeColors: "Colour-blind friendly rings",

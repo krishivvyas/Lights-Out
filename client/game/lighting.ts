@@ -138,6 +138,9 @@ export class Lighting {
     if (mood === "closet") for (const t of this.torches) t.light.intensity = 0;
   }
 
+  /** last resort on a struggling phone: below 1 pixel per screen pixel */
+  fewerPixels() { this.renderer.setPixelRatio(0.7); }
+
   setQuality(q: Quality) {
     this.quality = q;
     this.renderer.shadowMap.enabled = QUALITY[q].shadows;
@@ -167,6 +170,7 @@ export class QualityManager {
   private frames = 0;
   private acc = 0;
   fps = 60;
+  private floor = false;
   constructor(private lighting: Lighting, public auto: boolean, private onChange: (q: Quality) => void) {}
   tick(dt: number) {
     this.frames++;
@@ -179,5 +183,7 @@ export class QualityManager {
     const q = this.lighting.quality;
     const next: Quality | null = q === "high" ? "medium" : q === "medium" ? "low" : null;
     if (next) { this.lighting.setQuality(next); this.onChange(next); }
+    // already at Low and still struggling (an old phone): draw fewer pixels, once; the picture gets a little soft
+    else if (this.fps < 30 && !this.floor) { this.floor = true; this.lighting.fewerPixels(); this.onChange(q); }
   }
 }

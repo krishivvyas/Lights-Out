@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { audio } from "../audio/audio";
 import type { GameController } from "../game/controller";
 import { prefs, type Prefs } from "../profile/prefs";
@@ -34,12 +34,22 @@ export default function SettingsButton({ align = "left", ctl }: { align?: "left"
           </label>
           <Check label={S.calm} on={p.calm} set={(calm) => prefs.set({ calm })} />
           <Check label={S.safeColors} on={p.safeColors} set={(safeColors) => prefs.set({ safeColors })} />
+          {ctl && <SpeedInfo ctl={ctl} />}
           {ctl && <button className="hud-btn mt-2 w-full" onClick={() => setAdmin(!admin)}>🛡️ {S.admin}</button>}
           {ctl && admin && <AdminPanel ctl={ctl} />}
         </div>
       )}
     </div>
   );
+}
+
+/** frames per second and (online) the delay to the server, so a player can tell a slow phone from a slow network */
+function SpeedInfo({ ctl }: { ctl: GameController }) {
+  const [, tick] = useState(0);
+  useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 1000); return () => clearInterval(t); }, []);
+  const s = ctl.scene.stats(), rtt = ctl.transport.kind === "online" ? Math.round((ctl.transport.rtt ?? 0) * 1000) : null;
+  const slow = s.fps < 40 || (rtt ?? 0) > 250;
+  return <div className={`mt-2 rounded-lg px-2 py-1 text-xs font-bold ${slow ? "bg-[var(--red-deep)]" : "bg-black/20"}`} role="status">{S.speedInfo(s.fps, rtt)}</div>;
 }
 
 function Check({ label, on, set }: { label: string; on: boolean; set: (v: boolean) => void }) {
