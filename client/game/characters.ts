@@ -11,6 +11,7 @@
 import * as THREE from "three";
 import { atlasSprite, elastic } from "./fx";
 import { STRETCH, contactShadow, paintMaterial, planeGeometry, spriteTexture } from "./sprites";
+import { ART } from "../ui/art";
 import { CELL_H, CELL_W, COLS, GROUND, HAT_AX, HAT_AY, HAT_CELL, HAT_COLS, HAT_ROW, HAT_ROWS, ROWS, facingOf, frameInfo, hatColumn, type Facing } from "./kid";
 
 export interface CharState {
@@ -73,7 +74,7 @@ export class Character {
   reduceMotion = false;
 
   constructor(private color: number, hatId = "nightcap") {
-    const tex = spriteTexture(`kid-${((color % 8) + 8) % 8}.webp`);
+    const tex = spriteTexture(ART.kid(color));
     this.mat = paintMaterial(tex);
     const geo = planeGeometry(-W / 2, W / 2, [
       { v: 0, y: -FOOT * STRETCH, litY: 0.3, litZ: 0.15 },

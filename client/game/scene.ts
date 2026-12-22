@@ -5,6 +5,7 @@ import { CAM_PITCH, STRETCH, contactShadow, makeProp, propWidth, spriteTexture, 
 import { Character, type Act } from "./characters";
 import { Lighting, QualityManager, type Mood, type Quality } from "./lighting";
 import { Fx, elastic } from "./fx";
+import { SMALL_SCREEN } from "../ui/art";
 import type { HouseLayout } from "../../shared/housegen";
 import { BEAM_COLORS, type Look } from "../../shared/cosmetics";
 import { RULES } from "../../shared/rules";
@@ -106,9 +107,10 @@ export class GameScene {
   private _reduceMotion = false;
 
   constructor(private container: HTMLElement, quality: Quality | "auto" = "auto") {
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+    // phone screens are sharp enough without antialiasing, and it costs a lot of their GPU time
+    this.renderer = new THREE.WebGLRenderer({ antialias: !SMALL_SCREEN, powerPreference: "high-performance" });
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap; // PCFSoft is gone from three.js (it fell back to this anyway)
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.NeutralToneMapping // keeps the painted colours;
     this.renderer.toneMappingExposure = 1.1;
@@ -122,8 +124,7 @@ export class GameScene {
     this.camera = new THREE.PerspectiveCamera(12, 1, 10, 110);
     this.scene.background = new THREE.Color(0x0a1a3c);
     this.lighting = new Lighting(this.scene, this.renderer);
-    const isPhone = Math.min(window.innerWidth, window.innerHeight) < 500;
-    this.lighting.setQuality(quality === "auto" ? (isPhone ? "medium" : "high") : quality);
+    this.lighting.setQuality(quality === "auto" ? (SMALL_SCREEN ? "medium" : "high") : quality);
     this.qualityMgr = new QualityManager(this.lighting, quality === "auto", () => this.resize());
     this.fx = new Fx(this.scene);
 

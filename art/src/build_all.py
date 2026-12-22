@@ -4,7 +4,7 @@ here = os.path.dirname(os.path.abspath(__file__))
 env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
 t = time.time()
 # logo first: the share card in keyart.py uses it
-for batch in (["logo.py", "textures.py", "hats.py"], ["icons.py", "sprites_props.py"], ["keyart.py", "sprites_furniture.py"], ["sprites_kid.py"]):
+for batch in (["logo.py", "textures.py", "hats.py"], ["icons.py", "sprites_props.py"], ["keyart.py", "sprites_furniture.py"], ["sprites_kid.py"], ["small_sheets.py"]):
     jobs = [(s, subprocess.Popen([sys.executable, s], cwd=here, env=env)) for s in batch]
     for s, j in jobs:
         if j.wait():

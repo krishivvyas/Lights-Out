@@ -6,7 +6,7 @@ import { RULES } from "../../shared/rules";
 export type Quality = "low" | "medium" | "high";
 export const QUALITY: Record<Quality, { dpr: number; shadow: number; shadows: boolean }> = {
   low: { dpr: 1, shadow: 0, shadows: false },
-  medium: { dpr: 1.5, shadow: 512, shadows: true },
+  medium: { dpr: 1.25, shadow: 512, shadows: true },
   high: { dpr: 2, shadow: 1024, shadows: true },
 };
 

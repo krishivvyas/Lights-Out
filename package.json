@@ -20,6 +20,7 @@
     "test:ui": "node scripts/ui-test.mjs",
     "test:phone": "node scripts/phone-test.mjs",
     "test:persist": "node scripts/persist-test.mjs",
+    "test:slowphone": "node scripts/slow-phone-test.mjs",
     "test:powers": "node scripts/powers-test.mjs",
     "deploy": "npm run build && wrangler deploy"
   },

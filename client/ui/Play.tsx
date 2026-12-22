@@ -3,6 +3,10 @@ import { NetTransport, type RoomRequest } from "../net/online";
 import { getProfile, playerKey } from "../profile/profile";
 import GameView, { practiceTransport } from "./GameView";
 import Tutorial, { tutorialTransport } from "./Tutorial";
+import { warmHudArt } from "./art";
+
+// opened straight from a link (/practice, /r/CODE)? fetch the card and button pictures before the 3D house
+warmHudArt();
 
 export type PlayScreen = { name: "tutorial" } | { name: "practice"; seed?: number } | ({ name: "room" } & RoomRequest);
 

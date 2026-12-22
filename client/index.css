@@ -261,7 +261,15 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .role-art { width: 100%; height: 100%; object-fit: cover; }
 .role-word { position: absolute; left: 8%; top: 5%; width: 84%; animation: word 0.7s 0.85s var(--spring) both; }
 .role-card::after { content: ""; position: absolute; inset: -20% auto -20% -60%; width: 45%; background: rgba(255, 255, 255, 0.35); transform: skewX(-18deg); animation: sweep 0.8s 1s ease-out both; pointer-events: none; }
+/* the card's place while its pictures arrive (same size, so the words below don't jump) */
+.role-wait { width: min(58vw, 46dvh); aspect-ratio: 360 / 500; }
 .role-tip { margin-top: 1.5rem; padding: 0.5rem 1rem; max-width: 90vw; text-align: center; font-weight: 800; animation: pop 0.5s 0.95s var(--spring) both; }
+/* phones on their side: card on the left, the words beside it, so nothing runs under the buttons */
+@media (max-height: 520px) and (orientation: landscape) {
+  .role-overlay { flex-direction: row; gap: 1.25rem; }
+  .role-overlay .role-flip, .role-overlay .role-wait { width: min(36vw, 55dvh); }
+  .role-overlay .role-tip { margin-top: 0; max-width: min(46vw, 420px); text-align: left; }
+}
 @keyframes roleFlip { 0% { transform: perspective(1000px) translateY(90vh) rotateY(540deg) rotateZ(-20deg); } 100% { transform: perspective(1000px) rotateY(0) rotateZ(-2deg); } }
 @keyframes word { from { transform: scale(0) rotate(-25deg); } }
 @keyframes sweep { to { left: 130%; } }

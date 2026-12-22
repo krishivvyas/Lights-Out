@@ -6,6 +6,7 @@ import Home from "./ui/Home";
 import type { PlayScreen } from "./ui/Play";
 import { KidSprite } from "./ui/Sprites";
 import { S } from "./ui/strings";
+import { warmHudArt } from "./ui/art";
 
 audio.init();
 
@@ -63,7 +64,7 @@ export default function App() {
   }, []);
   useEffect(() => {
     const idle = window.requestIdleCallback ?? ((f: () => void) => setTimeout(f, 1500));
-    idle(() => void loadPlay().catch(() => { /* offline: tried again when needed */ }));
+    idle(() => { warmHudArt(); void loadPlay().catch(() => { /* offline: tried again when needed */ }); });
   }, []);
   const home = () => go({ name: "home" }), practice = () => go({ name: "practice" });
 

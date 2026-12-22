@@ -83,6 +83,7 @@ In development the page looks for the server on port 1999 of the same computer. 
 | `npm run test:phone` | Phone sizes, finger-sized buttons, offline Practice (needs `npm run build` and `npx vite preview --port 4173`) |
 | `npm run test:powers` | Teleport map, toys, landing light, Saint halo and revive in Practice (needs `dev`) |
 | `npm run test:persist` | Game tag, XP and mission progress are still there after closing and reopening the browser (needs `dev`, or `BASE_URL=<site>`) |
+| `npm run test:slowphone` | On a slow phone connection the reveal card shows its pictures (needs `npm run build` + `npx vite preview --port 4173`, or `BASE_URL=<site>`) |
 | `node scripts/play-test.mjs` | A whole practice match, with screenshots (needs `dev`) |
 | `node scripts/creep-test.mjs` | Walking while disguised, and the mic meter (needs `dev`) |
 

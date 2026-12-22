@@ -2,7 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import type { GameController } from "../game/controller";
 import { PROP_BY_ID } from "../../shared/props";
 import { RULES } from "../../shared/rules";
-import { ART, EMOTE_ART, WORD_ART } from "./art";
+import { ART, EMOTE_ART, WORD_ART, artReady } from "./art";
 import { XpPanel } from "./Progress";
 import { KidSprite, PropSprite } from "./Sprites";
 import { EMOTES, MODIFIER_NAMES, type RosterEntry, type View } from "../../shared/types";
@@ -88,7 +88,7 @@ export default function Hud({ ctl, onHome, onPlayAgain }: { ctl: GameController;
       {inRound && <Actions ctl={ctl} v={v} />}
 
       {/* emotes */}
-      {inRound && you.role !== "spectator" && (
+      {inRound && v.phase !== "reveal" && you.role !== "spectator" && (
         <div className="emote-bar pointer-events-auto absolute bottom-[max(12px,env(safe-area-inset-bottom))] left-1/2 flex -translate-x-1/2 gap-1">
           {EMOTES.slice(0, 4).map((em, i) => (
             <button key={i} className="emote-btn" onClick={() => ctl.transport.send({ t: "emote", e: i })} aria-label={"emote " + (i + 1)}><img src={EMOTE_ART[i]} alt={em} className="h-9 w-9" draggable={false} /></button>
@@ -147,15 +147,25 @@ function BatteryBar({ battery }: { battery: number }) {
 function RoleCard({ role, cls, modifier }: { role: string; cls: string; modifier: string }) {
   const power = role === "hider" && cls !== "normal" ? S.cls[cls] : null;
   const seeker = role === "seeker", w = seeker ? WORD_ART.seek : WORD_ART.hide;
+  const art = ART.role(seeker ? "seeker" : "hider");
+  // on a slow phone, flip the card once its pictures are in rather than show an empty frame
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void Promise.all([artReady(art), artReady(w.src)]).then(() => { if (live) setReady(true); });
+    return () => { live = false; };
+  }, [art, w.src]);
   return (
-    <div className="absolute inset-0 flex flex-col items-center justify-center overlay">
+    <div className="role-overlay absolute inset-0 z-20 flex flex-col items-center justify-center overlay">
       {role === "spectator" ? (
         <div className="panel panel-pop p-8 text-center"><KidSprite color={6} clip="ghost" h={150} className="mx-auto" /><div className="text-2xl font-black">{S.spectating}</div></div>
+      ) : !ready ? (
+        <div className="role-wait" aria-hidden />
       ) : (
         <div className="role-flip">
           <div className="role-face role-back"><img src={ART.icon("star")} alt="" draggable={false} /></div>
           <div className={`role-face role-card ${seeker ? "is-seeker" : ""}`}>
-            <img src={ART.role(seeker ? "seeker" : "hider")} alt="" className="role-art" draggable={false} />
+            <img src={art} alt="" className="role-art" draggable={false} />
             <img src={w.src} alt={seeker ? S.youAreSeeker : S.hide} className="role-word" draggable={false} />
           </div>
         </div>
