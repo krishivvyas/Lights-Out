@@ -27,21 +27,30 @@ export class Predictor {
     if (!Predictor.can(v)) { this.on = false; return; }
     if (!this.on) { this.reset(s.x, s.y, false); return; }
     const then = now - rtt - 0.5 / RULES.tickHz;
-    let past = this.hist[0];
+    // compare with where we were when the server made this snapshot; with no memory that old yet (just started,
+    // or after a jump) there is nothing fair to compare with, so wait — comparing with "now" looked like a big
+    // error on a slow connection and made the kid snap back over and over
+    let past: { t: number; x: number; y: number } | null = null;
     for (const h of this.hist) { if (h.t > then) break; past = h; }
-    if (!past) return;
+    if (!past) {
+      if (Math.hypot(s.x - this.x, s.y - this.y) > 4) this.reset(s.x, s.y, false); // teleported, revived …
+      return;
+    }
     const ex = s.x - past.x, ey = s.y - past.y, e = Math.hypot(ex, ey);
-    if (e > 1.5) { this.reset(s.x, s.y, e < 4); return; }
-    // tiny differences are timing noise on a jittery connection: barely touch them
-    const k = e > 0.5 ? 0.3 : e > 0.15 ? 0.12 : 0.04;
+    if (e > 4) { this.reset(s.x, s.y, false); return; }
+    // big: take it all at once (drawn copy glides over); small differences are timing noise, barely touch them
+    const k = e > 1.5 ? 1 : e > 0.5 ? 0.3 : e > 0.15 ? 0.12 : 0.04;
     this.x += ex * k;
     this.y += ey * k;
+    for (const h of this.hist) { h.x += ex * k; h.y += ey * k; }
+    // what is drawn stays put and catches up smoothly, but never trails by more than a metre
     this.ox -= ex * k;
     this.oy -= ey * k;
-    for (const h of this.hist) { h.x += ex * k; h.y += ey * k; }
+    const o = Math.hypot(this.ox, this.oy);
+    if (o > 1) { this.ox /= o; this.oy /= o; }
   }
 
-  /** start over at the server position; `glide` keeps what is drawn where it was and lets it slide over */
+  /** start over at the server position (and forget the path so far) */
   private reset(x: number, y: number, glide: boolean) {
     if (glide) { this.ox += this.x - x; this.oy += this.y - y; } else { this.ox = this.oy = 0; }
     this.on = true; this.x = x; this.y = y; this.hist = [];
