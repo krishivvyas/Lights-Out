@@ -242,6 +242,7 @@ function Actions({ ctl, v }: { ctl: GameController; v: View }) {
           <kbd className="kbd">V</kbd>
         </button>
       )}
+      <div className="act-smalls">
       {power && (
         <button
           className={`act-btn act-small act-power ${st.picking ? "is-on" : ""}`}
@@ -254,6 +255,22 @@ function Actions({ ctl, v }: { ctl: GameController; v: View }) {
           <span className="text-[10px] font-bold">{you.uses > 0 ? power.power : S.usedUp}</span>
           {you.uses > 0 && <span className="uses-pip">{you.uses}</span>}
           <kbd className="kbd">Q</kbd>
+        </button>
+      )}
+      {you.role === "hider" && !you.dis && (v.phase === "hide" || v.phase === "seek") && (
+        <button
+          className={`act-btn act-small act-sprint ${you.sprinting ? "is-on" : ""}`}
+          disabled={!canAct}
+          onPointerDown={(e) => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); ctl.setSprint(true); }}
+          onPointerUp={() => ctl.setSprint(false)}
+          onPointerCancel={() => ctl.setSprint(false)}
+          onLostPointerCapture={() => ctl.setSprint(false)}
+          aria-label={S.sprint}
+        >
+          <StaminaRing frac={you.stamina} low={!you.sprinting && you.stamina < RULES.sprintMinStart} />
+          <Icon src={ART.icon("sprint")} size="h-9 w-9" text="text-2xl" />
+          <span className="text-[10px] font-bold">{S.sprint}</span>
+          <kbd className="kbd">Shift</kbd>
         </button>
       )}
       {second && (
@@ -269,6 +286,7 @@ function Actions({ ctl, v }: { ctl: GameController; v: View }) {
           <kbd className="kbd">E</kbd>
         </button>
       )}
+      </div>
       {main && (
         <button
           className="act-btn act-main"
@@ -289,6 +307,18 @@ function Actions({ ctl, v }: { ctl: GameController; v: View }) {
 function Icon({ src, size, text }: { src: string; size: string; text: string }) {
   if (src.startsWith("prop:")) { const kind = src.slice(5); return <span className="act-icon next-prop" key={kind}><PropSprite kind={kind} scale={46 / Math.max(0.6, PROP_BY_ID[kind].height)} /></span>; }
   return src.startsWith("/") ? <img src={src} alt="" className={`act-icon ${size}`} draggable={false} /> : <span className={text}>{src}</span>;
+}
+
+/** how much sprint is left, as a ring around the button (red when there isn't enough to start) */
+function StaminaRing({ frac, low }: { frac: number; low: boolean }) {
+  if (frac >= 1) return null;
+  const r = 34, c = 2 * Math.PI * r;
+  return (
+    <svg className="pointer-events-none absolute inset-0" viewBox="0 0 76 76">
+      <circle cx="38" cy="38" r={r} fill="none" stroke="rgba(10, 31, 77, 0.45)" strokeWidth="6" />
+      <circle cx="38" cy="38" r={r} fill="none" stroke={low ? "#ec3f22" : "#5fd16b"} strokeWidth="6" strokeLinecap="round" strokeDasharray={`${c * frac} ${c}`} transform="rotate(-90 38 38)" />
+    </svg>
+  );
 }
 
 function CooldownRing({ frac }: { frac: number }) {

@@ -49,7 +49,8 @@ export const EMOTES = ["😂", "🤫", "👀", "👻", "👍", "😠", "😴", "
 
 /** Inputs a client may send during play. */
 export type GameInput =
-  | { t: "move"; x: number; y: number }
+  /** `s: 1` = sprinting (hiders) */
+  | { t: "move"; x: number; y: number; s?: 1 }
   | { t: "action" }
   | { t: "secondary" }
   /** class power; the Teleporter also sends where to (tile coordinates) */
@@ -60,7 +61,7 @@ export type GameInput =
 export type SoundKind =
   | "poof" | "unpoof" | "hop" | "bonk" | "whiff" | "catch" | "giggle" | "pickup" | "listen" | "thunder"
   | "boo_thump" | "boo_giggle" | "boo_pan" | "last30" | "roundStart" | "seekStart" | "denied" | "scrape"
-  | "teleport" | "toy" | "revive";
+  | "teleport" | "toy" | "revive" | "patter";
 
 /** Positional sound / feedback event as delivered to one viewer. */
 export interface ViewEvent {
@@ -147,6 +148,10 @@ export interface YouView {
   cls: HiderClass;
   uses: number;
   powerCd: number;
+  /** sprint bar, 0..1 (hiders) */
+  stamina: number;
+  /** sprinting right now */
+  sprinting: boolean;
 }
 
 export interface RoundSummary {
@@ -261,7 +266,7 @@ export function parseClientMsg(raw: string): ClientMsg | null {
   switch (o.t) {
     case "move":
       if (!num(o.x, -1.01, 1.01) || !num(o.y, -1.01, 1.01)) return null;
-      return { t: "move", x: o.x, y: o.y };
+      return o.s === 1 ? { t: "move", x: o.x, y: o.y, s: 1 } : { t: "move", x: o.x, y: o.y };
     case "action": case "secondary": case "start": case "playAgain":
       return { t: o.t } as ClientMsg;
     case "emote":

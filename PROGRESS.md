@@ -77,3 +77,10 @@
   - Loading kid bobs, torch glow breathes, text breathes (CSS, compositor) so they move while JS is busy; reduced-motion turns them off.
   - Speed readout lost role=status (it updates every second; it also hid the admin status line from ui-test). ui-test waits for the curtain. housegen 1000-house test timeout 20 s (timed out under CPU load from local wrangler).
   - Checks: typecheck, 71 unit tests, test:ui, test:powers, play-test, online-test (local) ALL OK; phone-test, test:slowphone ALL OK.
+- 2026-12-23 sprint for hiders (user asked):
+  - Hold Shift / the Sprint button: 1.6× speed while the bar lasts (2.5 s full, refills in 5 s whenever you're not sprinting, needs 20% to start again). Undisguised hiders only (hide + seek phases). RULES.sprint*.
+  - The cost: while seeking, running feet make a "patter" every 0.3 s that seekers hear within 6 m (no name attached), the noise meter jumps to 0.45, and it shows on the seeker's noise radar. Running during the hiding phase is silent.
+  - Wire: `{ t: "move", x, y, s: 1 }` (older clients just never sprint). View: `you.stamina`, `you.sprinting` (own view only).
+  - Client: Predictor runs at sprint speed straight away; button with a green bar ring (red when too empty to start); small action buttons go side by side on short (sideways phone) screens so they don't cover the noise meter; emotes read the physical digit key so they work with Shift held. Icon `icon-sprint` (art/src/icons.py p_sprint). Patter sound in sfx.ts.
+  - Bots: hiders sprint when fleeing, when a seeker is within 5 m, or when far from their spot near the end of hiding; seekers follow patter like other noises.
+  - Checks: typecheck, 77 unit tests (tests/sprint.test.ts), sim 1000 rounds: 60.6 / 47.1 / 35.5 % seeker wins (was 59.9 / 44.7 / 36.5), 0 violations, 0 leaks; test:ui (new sprint checks), phone-test, test:powers, play-test ALL OK.

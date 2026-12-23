@@ -371,6 +371,12 @@ img, button { -webkit-touch-callout: none; }
 
 /* ---------------------------------------------------------------- hider class powers */
 .act-power { background: linear-gradient(#b48cff, #7a52d6); }
+.act-sprint { touch-action: none; }
+/* power / sprint / hop|listen|boo: a column, or a row on short (sideways phone) screens */
+.act-smalls { display: flex; flex-direction: column; align-items: flex-end; gap: 0.75rem; }
+.act-smalls:empty { display: none; }
+@media (max-height: 500px) { .act-smalls { flex-direction: row; align-items: flex-end; } }
+.act-sprint.is-on { outline: 4px solid #5fd16b; outline-offset: 2px; }
 .act-power.is-on { outline: 4px solid var(--mustard); outline-offset: 2px; }
 .uses-pip {
   position: absolute; top: -4px; left: -4px; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 11px;

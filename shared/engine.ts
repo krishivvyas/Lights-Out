@@ -69,6 +69,12 @@ export interface Player {
   /** disguised: tile the prop is gliding back onto after moving */
   settleTo: Vec | null;
   lastScrape: number;
+  /** sprint: held down, bar 0..1, really sprinting this tick, last pitter-patter */
+  sprintHeld: boolean;
+  stamina: number;
+  sprinting: boolean;
+  wasSprinting: boolean;
+  lastPatter: number;
   lastTalkNoise: number;
   /** last time the microphone was above the noise gate */
   voiceAt: number;
@@ -189,6 +195,7 @@ export class Engine {
       x: spawn.x, y: spawn.y, dir: 0, mx: 0, my: 0, moving: false,
       dis: null, propId: "", propRot: 0, disSince: 0, undisT: 0, transformCd: 0, hopCd: 0, hopT: 0, hopTo: null,
       battery: RULES.batterySeconds, listenCd: 0, listenT: 0, lastListenAt: -99, stunT: 0, pokeCd: 0, booLeft: RULES.booPerRound, caughtT: 0, noiseLvl: 0, settleTo: null, lastScrape: -99,
+      sprintHeld: false, stamina: 1, sprinting: false, wasSprinting: false, lastPatter: -99,
       mic: 0, heard: false, lastTalkNoise: -9, voiceAt: -9, emoteCd: 0, score: 0, seekCount: 0, cls: "normal", uses: 0, powerCd: 0, stats: emptyStats(), brain: null,
     };
     // late joiners don't get a free pass on seeking
@@ -341,6 +348,7 @@ export class Engine {
       }
       p.mx = p.my = 0; p.moving = false;
       p.dis = null; p.undisT = 0; p.transformCd = 0; p.hopCd = 0; p.hopT = 0; p.hopTo = null; p.noiseLvl = 0; p.settleTo = null;
+      p.stamina = 1; p.sprinting = false; p.wasSprinting = false;
       p.battery = this.modifier === "deadBatteries" ? RULES.batterySeconds / 2 : RULES.batterySeconds;
       p.listenCd = 0; p.listenT = 0; p.lastListenAt = -99; p.stunT = 0; p.pokeCd = 0; p.booLeft = RULES.booPerRound; p.caughtT = 0;
       p.heard = false; p.brain = null; p.powerCd = 0;
@@ -444,6 +452,7 @@ export class Engine {
         if (!Number.isFinite(len)) return;
         if (len > 1) { x /= len; y /= len; }
         p.mx = x; p.my = y;
+        p.sprintHeld = m.s === 1;
         if ((x !== 0 || y !== 0) && p.stunT <= 0 && p.caughtT <= 0) p.dir = Math.atan2(y, x);
         break;
       }
@@ -962,6 +971,7 @@ export class Engine {
 
       p.noiseLvl = Math.max(p.mic, p.noiseLvl - RULES.noiseDecay * dt);
       p.moving = false;
+      p.sprinting = false;
       if (frozen || p.caughtT > 0 || p.stunT > 0 || p.role === "spectator") continue;
       if (p.role === "hider" && p.dis) { this.stepProp(p, dt, r); continue; }
       if (p.mx === 0 && p.my === 0) continue;
@@ -971,14 +981,23 @@ export class Engine {
         p.moving = true;
         continue;
       }
-      const speed = RULES.hiderSpeed * (p.role === "seeker" ? RULES.seekerSpeedMul : 1);
+      const sprint = this.sprintStep(p, dt);
+      const speed = RULES.hiderSpeed * (p.role === "seeker" ? RULES.seekerSpeedMul : 1) * (sprint ? RULES.sprintMul : 1);
       const np = moveBody(this.grid, p, p.mx * speed * dt, p.my * speed * dt, r);
       p.moving = Math.abs(np.x - p.x) + Math.abs(np.y - p.y) > 1e-4;
       p.x = np.x;
       p.y = np.y;
-      if (p.moving && p.role === "hider" && this.phase === "seek") this.bumpNoise(p, RULES.noiseWalk);
+      if (p.moving && p.role === "hider" && this.phase === "seek") this.bumpNoise(p, sprint ? RULES.noiseSprint : RULES.noiseWalk);
+      // running feet carry: seekers nearby hear a pitter-patter (only once seeking has started)
+      if (sprint && p.moving && this.phase === "seek" && this.time - p.lastPatter >= RULES.patterEvery) {
+        p.lastPatter = this.time;
+        this.noise(p.x, p.y, p.id, false);
+        this.emit({ k: "patter", x: p.x, y: p.y, range: RULES.patterHearRange, a: p.id });
+      }
     }
 
+    // the sprint bar refills whenever you're not sprinting (standing still included)
+    for (const p of this.players.values()) if (!p.sprinting) p.stamina = Math.min(1, p.stamina + dt / RULES.sprintRefill);
     if (this.phase === "seek") { this.stepSeek(dt); this.stepToys(); }
     this.beacons = this.beacons.filter((b) => this.time - b.t < RULES.beaconTime);
     this.stepVoices(dt);
@@ -993,6 +1012,17 @@ export class Engine {
     }
 
     if (this.phaseT <= 0 && (this.phase as Phase) !== "matchEnd" && (this.phase as Phase) !== "lobby") this.advancePhase();
+  }
+
+  /** Sprinting this tick? Only an undisguised hider holding sprint while moving, with bar left (to start again it
+   *  needs sprintMinStart of it). Drains the bar; it refills at the end of the tick for everyone not sprinting. */
+  private sprintStep(p: Player, dt: number): boolean {
+    const want = p.sprintHeld && p.role === "hider" && !p.dis && (p.mx !== 0 || p.my !== 0);
+    const go = want && (p.wasSprinting ? p.stamina > 0 : p.stamina >= RULES.sprintMinStart);
+    p.wasSprinting = go;
+    p.sprinting = go;
+    if (go) p.stamina = Math.max(0, p.stamina - dt / RULES.sprintTime);
+    return go;
   }
 
   /** A disguised hider creeping around (slow + noisy), then gliding back onto a free tile when input stops. */

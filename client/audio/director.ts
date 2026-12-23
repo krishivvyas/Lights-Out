@@ -9,6 +9,7 @@ import { RULES } from "../../shared/rules";
 /** how far each positional sound carries (the server already only sends what is in range) */
 const RANGE: Partial<Record<ViewEvent["k"], number>> = {
   poof: RULES.poofHearRange, unpoof: RULES.poofHearRange, hop: RULES.hopHearRange, scrape: RULES.scrapeHearRange,
+  patter: RULES.patterHearRange,
   bonk: 6, whiff: 3, pickup: 4, giggle: RULES.voiceRange, boo_thump: 9, boo_giggle: 9, boo_pan: 9,
   toy: RULES.toyHearRange, revive: 7, teleport: 60,
 };

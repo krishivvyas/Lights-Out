@@ -57,13 +57,15 @@ export class Predictor {
   }
 
   /** one frame; null = draw the server position */
-  step(v: View, grid: Grid, mx: number, my: number, dt: number, now: number): { x: number; y: number } | null {
+  step(v: View, grid: Grid, mx: number, my: number, dt: number, now: number, sprint = false): { x: number; y: number } | null {
     if (!this.on || !Predictor.can(v)) return null;
     if (v.you.role === "ghost") {
       this.x = Math.max(0.5, Math.min(grid.w - 0.5, this.x + mx * RULES.ghostSpeed * dt));
       this.y = Math.max(0.5, Math.min(grid.h - 0.5, this.y + my * RULES.ghostSpeed * dt));
     } else {
-      const sp = RULES.hiderSpeed * (v.you.role === "seeker" ? RULES.seekerSpeedMul : 1) * dt;
+      // sprinting: guess what the server will allow (already sprinting, or enough bar to start); it corrects us anyway
+      const run = sprint && (v.you.sprinting ? v.you.stamina > 0 : v.you.stamina >= RULES.sprintMinStart);
+      const sp = RULES.hiderSpeed * (v.you.role === "seeker" ? RULES.seekerSpeedMul : 1) * (run ? RULES.sprintMul : 1) * dt;
       const p = moveBody(grid, this, mx * sp, my * sp, v.modifier === "tiny" ? 0.18 : RULES.bodyRadius);
       this.x = p.x;
       this.y = p.y;

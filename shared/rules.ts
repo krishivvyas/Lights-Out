@@ -31,10 +31,21 @@ export const RULES = {
   propMoveSpeed: 1.6,
   propScrapeEvery: 0.7,
   scrapeHearRange: 4.5,
+  /** hiders can sprint (hold Shift / the Sprint button): faster for a few seconds, but the footsteps carry */
+  sprintMul: 1.6,
+  /** seconds of sprinting on a full bar; it refills in sprintRefill seconds when you're not sprinting */
+  sprintTime: 2.5,
+  sprintRefill: 5,
+  /** need at least this much of the bar to start again (no stutter-sprinting on an empty bar) */
+  sprintMinStart: 0.2,
+  /** running footsteps: a pitter-patter every patterEvery s that seekers hear within patterHearRange */
+  patterEvery: 0.3,
+  patterHearRange: 6,
 
   // noise level (0..1) shown on the hider's noise meter; seekers "hear" you when gain × level ≥ hearLevel
   noiseWalk: 0.12,
   noisePropMove: 0.5,
+  noiseSprint: 0.45,
   noiseHop: 0.7,
   noisePoof: 0.8,
   noiseDecay: 0.9,

@@ -40,7 +40,7 @@ const CARD_ART = [ART.role("hider"), ART.role("seeker"), WORD_ART.hide.src, WORD
 const HUD_ART = [
   ART.role("ghost"),
   ...[WORD_ART.bonk, WORD_ART.boo, WORD_ART.caught].map((w) => w.src),
-  ...["battery", "hop", "poke", "listen", "boo", "transform", "mic", "mic-off", "settings", "crown", "ghost", "lock"].map(ART.icon),
+  ...["battery", "hop", "poke", "listen", "boo", "transform", "mic", "mic-off", "settings", "crown", "ghost", "lock", "sprint"].map(ART.icon),
   ...EMOTE_ART,
   ...["chaos", "lamp", "laugh", "ninja", "poker", "sniper"].map(ART.award),
 ];

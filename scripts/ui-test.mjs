@@ -55,6 +55,24 @@ await sleep(300); await shot("tut-done");
 
 await click("PRACTICE");
 await until(() => page.evaluate(() => !!window.__lo?.ctl.store.state.view && !document.querySelector(".loading"))); // the buttons appear when the loading screen lifts
+// sprint: hold Shift while walking (make sure we're a hider for this)
+await page.evaluate(() => { const me = window.__lo.transport.engine.players.get("me"); me.role = "hider"; me.dis = null; });
+await sleep(300);
+check("sprint button shows for hiders", await until(() => page.evaluate(() => !!document.querySelector('[aria-label="Sprint"]')), 3000));
+const dirs = ["ArrowRight", "ArrowLeft", "ArrowUp", "ArrowDown"];
+let sprinted = false;
+await page.keyboard.down("Shift");
+for (const k of dirs) {
+  await page.keyboard.down(k); await sleep(450);
+  const r = await page.evaluate(() => { const me = window.__lo.transport.engine.players.get("me"); return { s: me.sprinting, st: me.stamina, lit: !!document.querySelector(".act-sprint.is-on") }; });
+  await page.keyboard.up(k);
+  if (r.s && r.st < 1) { sprinted = r; break; }
+}
+await page.keyboard.up("Shift");
+check("Shift sprints and drains the bar", !!sprinted, sprinted);
+await shot("sprint");
+await sleep(400);
+check("let go of Shift: walking again", await page.evaluate(() => !window.__lo.transport.engine.players.get("me").sprinting));
 await click("Settings"); await sleep(200); await click("Test tools"); await sleep(300);
 await click("Skip phase"); await sleep(600);
 check("test tools answer", await page.evaluate(() => document.querySelector(".settings-panel [role=status]")?.textContent.includes("skipped")));

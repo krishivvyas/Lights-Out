@@ -12,6 +12,8 @@ export interface InputCallbacks {
 
 export class Input {
   private keys = new Set<string>();
+  /** the on-screen Sprint button is held */
+  sprintButton = false;
   private joy = { active: false, id: -1, ox: 0, oy: 0, x: 0, y: 0 };
   private base: HTMLDivElement;
   private knob: HTMLDivElement;
@@ -29,10 +31,12 @@ export class Input {
       if (k === "v") this.cb.onTalk?.(true);
       if (k === "e") this.cb.onSecondary?.();
       if (k === "q") this.cb.onPower?.();
-      if (k >= "1" && k <= "4" && k.length === 1) this.cb.onEmote?.(Number(k) - 1);
+      // the physical key, so emotes still work while Shift (sprint) is held
+      const digit = /^Digit([1-4])$/.exec(e.code)?.[1] ?? (k >= "1" && k <= "4" && k.length === 1 ? k : null);
+      if (digit) this.cb.onEmote?.(Number(digit) - 1);
     };
     const onKeyUp = (e: KeyboardEvent) => { const k = e.key.toLowerCase(); this.keys.delete(k); if (k === "v") this.cb.onTalk?.(false); };
-    const clear = () => { this.keys.clear(); this.cb.onTalk?.(false); this.endJoy(); };
+    const clear = () => { this.keys.clear(); this.sprintButton = false; this.cb.onTalk?.(false); this.endJoy(); };
     const onVis = () => { if (document.hidden) clear(); };
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("keyup", onKeyUp);
@@ -106,6 +110,9 @@ export class Input {
     this.joy.x = this.joy.y = 0;
     this.base.style.display = "none";
   }
+
+  /** Holding Shift or the Sprint button. */
+  sprint(): boolean { return this.sprintButton || this.keys.has("shift"); }
 
   /** Normalized move vector, length ≤ 1. Small joystick deflections are ignored. */
   vector(): { x: number; y: number } {

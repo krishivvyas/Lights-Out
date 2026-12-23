@@ -47,6 +47,8 @@ interface Brain {
   // hider
   spot: Vec | null;
   fleeing: boolean;
+  /** hold sprint while walking (hiders) */
+  sprint: boolean;
   giggleUntil: number;
   lastGiggle: number;
   /** disguised creeping away from a seeker who's looking elsewhere */
@@ -75,7 +77,7 @@ function brainOf(e: Engine, p: Player): Brain {
   if (!b || b.role !== p.role) {
     b = {
       role: p.role, path: [], goal: null, nextThink: 0, view: null,
-      spot: null, fleeing: false, giggleUntil: 0, lastGiggle: -99, creepUntil: -99, creepX: 0, creepY: 0,
+      spot: null, fleeing: false, sprint: false, giggleUntil: 0, lastGiggle: -99, creepUntil: -99, creepX: 0, creepY: 0,
       known: new Map(), seenEmpty: new Map(), poked: new Set(), visited: new Set(), sweepRoom: -1, sweepPoints: [],
       target: null, targetSince: 0, leads: [], stuckT: 0, lastPos: { x: p.x, y: p.y },
       booAt: e.time + 10 + e.rng() * 40, powerThink: 0,
@@ -107,14 +109,14 @@ function steer(e: Engine, p: Player, b: Brain, speedScale = 1) {
   const t = b.path[0];
   const dx = t.x - p.x, dy = t.y - p.y;
   const d = Math.hypot(dx, dy) || 1;
-  move(e, p, (dx / d) * speedScale, (dy / d) * speedScale);
+  move(e, p, (dx / d) * speedScale, (dy / d) * speedScale, b.sprint);
   return false;
 }
 
-function move(e: Engine, p: Player, x: number, y: number) {
+function move(e: Engine, p: Player, x: number, y: number, sprint = false) {
   x = Math.round(x * 100) / 100;
   y = Math.round(y * 100) / 100;
-  if (p.mx !== x || p.my !== y) e.input(p.id, { t: "move", x, y });
+  if (p.mx !== x || p.my !== y || p.sprintHeld !== sprint) e.input(p.id, sprint ? { t: "move", x, y, s: 1 } : { t: "move", x, y });
 }
 
 function pathTo(e: Engine, p: Player, b: Brain, goal: Vec): boolean {
@@ -195,6 +197,9 @@ function thinkHider(e: Engine, p: Player, b: Brain, diff: (typeof BOT_DIFFICULTY
     const spot = chooseHidingSpot(e, p, v, diff);
     if (spot && pathTo(e, p, b, { x: spot.x + 0.5, y: spot.y + 0.5 })) { b.spot = spot; b.fleeing = false; }
   }
+  // sprint when it matters: running away, a seeker in sight close by, or still far from a spot as hiding time runs out
+  const seen = b.view?.players.filter((q) => q.role === "seeker") ?? [];
+  b.sprint = b.fleeing || seen.some((s) => Math.hypot(s.x - p.x, s.y - p.y) < 5) || (e.phase === "hide" && e.phaseT < 6 && b.path.length > 4);
   const arrived = steer(e, p, b);
   const timeLow = e.phase === "hide" && e.phaseT < 2.5;
   if ((arrived && b.spot) || timeLow || (e.phase === "seek" && !b.spot)) {
@@ -365,7 +370,7 @@ function nearestFreeNeighbour(e: Engine, x: number, y: number, from: Vec): Vec |
 
 function absorbEvent(e: Engine, b: Brain, ev: ViewEvent) {
   if (ev.x === undefined || ev.y === undefined) return;
-  const w: Record<string, number> = { poof: 0.9, unpoof: 0.9, hop: 1.0, giggle: 0.9, boo_thump: 0.7, boo_giggle: 0.7, boo_pan: 0.7, toy: 0.45, teleport: 1.4, revive: 1.0 };
+  const w: Record<string, number> = { poof: 0.9, unpoof: 0.9, hop: 1.0, giggle: 0.9, boo_thump: 0.7, boo_giggle: 0.7, boo_pan: 0.7, toy: 0.45, teleport: 1.4, revive: 1.0, patter: 1.1 };
   if (w[ev.k]) b.leads.push({ x: ev.x, y: ev.y, t: e.time, w: w[ev.k] });
 }
 

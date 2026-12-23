@@ -1,6 +1,6 @@
 /** Every sound effect, synthesized with plain Web Audio (no samples). Works on any BaseAudioContext, so tests can render offline. */
 export type SfxName =
-  | "poof" | "unpoof" | "hop" | "scrape" | "bonk" | "whiff" | "catch" | "caughtYou" | "giggle" | "pickup" | "listen" | "thunder"
+  | "poof" | "unpoof" | "hop" | "scrape" | "patter" | "bonk" | "whiff" | "catch" | "caughtYou" | "giggle" | "pickup" | "listen" | "thunder"
   | "boo_thump" | "boo_giggle" | "boo_pan" | "last30" | "roundStart" | "seekStart" | "denied" | "win" | "levelUp" | "lose" | "fanfare"
   | "tick" | "batteryLow" | "woo" | "click" | "confetti" | "emote" | "stepWood" | "stepTile" | "stepRug" | "teleport" | "toy" | "revive";
 
@@ -68,6 +68,8 @@ const BANK: Record<SfxName, (v: Voice) => void> = {
   unpoof: (v) => { v.noise(0, 0.28, 400, 1100, 0.45, "lowpass", 0.6, 0.01); v.tone(0, 0.18, 700, 300, 0.16); },
   hop: (v) => { v.tone(0, 0.1, 260, 420, 0.14); v.tone(0.28, 0.14, 150, 60, 0.6); v.noise(0.28, 0.07, 500, 200, 0.25, "lowpass"); },
   scrape: (v) => { const p = rnd(0.85, 1.15); v.noise(0, 0.26, 520 * p, 340 * p, 0.5, "bandpass", 3, 0.05); v.noise(0.05, 0.16, 1500 * p, 900, 0.1, "bandpass", 5, 0.03); },
+  // quick running feet: three soft thuds, slightly different each time
+  patter: (v) => { const p = rnd(0.85, 1.15); for (let i = 0; i < 3; i++) { v.tone(i * 0.09, 0.07, 150 * p, 70, 0.28, "sine", 0.004); v.noise(i * 0.09, 0.05, 900 * p, 400, 0.12, "lowpass", 1, 0.004); } },
   bonk: (v) => { v.tone(0, 0.22, 520, 190, 0.5, "triangle"); v.tone(0, 0.1, 1240, 900, 0.16, "square"); v.tone(0.12, 0.35, 900, 1300, 0.05); },
   whiff: (v) => v.noise(0, 0.2, 700, 2400, 0.28, "bandpass", 1.4, 0.06),
   catch: (v) => { v.notes(0, 0.07, [C5, E5, G5, C6], 0.4, 0.26); v.noise(0, 0.3, 3000, 6000, 0.12, "highpass"); },

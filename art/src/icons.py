@@ -180,7 +180,22 @@ def p_saint(s):
     s.shape(np.vstack([ell(C - 22, 150, 30, 30, 140, 330, 16), ell(C + 22, 150, 30, 30, 210, 400, 16), [(C, 214)]]), "#ef5d8c", light=0.2)
 
 
-POWERS = {"icon-teleport": (p_teleport, 901), "icon-toy": (p_toy, 902), "icon-saint": (p_saint, 903)}
+def p_sprint(s):
+    """a red sneaker kicking up dust, with speed lines behind it"""
+    for k, y in enumerate((92, 128, 164)):
+        s.rod([(26 + k * 10, y), (88 + k * 6, y)], 10, "#fff4d8", line=0, shade=0)
+    s.oval(84, 196, 30, 22, "#e8d9c0", shade=0.2, light=0.1)
+    s.oval(60, 180, 20, 15, "#e8d9c0", shade=0.2, light=0.1)
+    # sole, then the shoe on it
+    s.shape(soft_corners([(86, 176), (226, 176), (232, 202), (92, 206)], None, 12), "#fff8ea")
+    s.blob([(92, 178), (96, 118), (130, 82), (164, 92), (176, 128), (222, 146), (228, 180)], "#ec3f22", warm=True)
+    s.blob([(118, 100), (150, 84), (168, 98), (148, 122)], "#fff4d8")
+    for x in (138, 154, 170):
+        s.rod([(x - 8, 120 + (x - 138) * 0.4), (x + 8, 132 + (x - 138) * 0.4)], 6, "#fff8ea", line=0, shade=0)
+    s.rod(curve([(186, 152), (208, 160), (222, 172)]), 7, "#f8cb50", line=0, shade=0)
+
+
+POWERS = {"icon-teleport": (p_teleport, 901), "icon-toy": (p_toy, 902), "icon-saint": (p_saint, 903), "icon-sprint": (p_sprint, 904)}
 
 
 # ------------------------------------------------------------------ emotes: the moon makes faces

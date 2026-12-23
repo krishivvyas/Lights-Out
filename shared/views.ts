@@ -152,6 +152,8 @@ export function buildView(e: Engine, id: string, opts: ViewOpts = {}): View {
       cls: me.cls,
       uses: me.uses,
       powerCd: round2(me.powerCd),
+      stamina: round2(me.stamina),
+      sprinting: me.sprinting,
     },
     players,
     props,

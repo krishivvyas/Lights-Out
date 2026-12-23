@@ -43,6 +43,7 @@ In the lobby the host can pick **1, 2 or 3 seekers**. With more seekers the seek
 | Move | Arrow keys or WASD | Drag anywhere on the left |
 | Become / unhide / poke | Space | Big button |
 | Hop / listen / BOO | E | Small button |
+| Sprint (hiders, a few seconds, loud) | Hold Shift | Hold the Sprint button |
 | Class power (teleport, toy, revive) | Q | Purple button |
 | Talk (hold-to-talk rooms) | Hold V | Talk button |
 | Emotes | 1 to 4 | Emote bar |

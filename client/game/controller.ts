@@ -33,7 +33,7 @@ export class GameController {
   private unsub: () => void;
   private raf = 0;
   private last = performance.now();
-  private sent = { x: 0, y: 0, at: 0 };
+  private sent = { x: 0, y: 0, s: false, at: 0 };
   private layout: HouseLayout | null = null;
   /** frames drawn with a house and players in them (the loading screen waits for a few) */
   framesDrawn = 0;
@@ -69,7 +69,7 @@ export class GameController {
     this.raf = requestAnimationFrame(this.loop);
     // 1 Hz keepalive of the current input
     this.keepaliveTimer = setInterval(() => {
-      if (performance.now() - this.sent.at > 1000) { this.transport.send({ t: "move", x: this.sent.x, y: this.sent.y }); this.sent.at = performance.now(); }
+      if (performance.now() - this.sent.at > 1000) { this.sendMove(); this.sent.at = performance.now(); }
     }, 1000);
     // zero input on blur / hidden tab (no ghost walking)
     window.addEventListener("blur", this.zeroInput);
@@ -82,8 +82,15 @@ export class GameController {
     this.scene.applyPrefs(p.quality, p.calm, p.safeColors);
   }
 
+  private sendMove() {
+    const { x, y, s } = this.sent;
+    this.transport.send(s ? { t: "move", x, y, s: 1 } : { t: "move", x, y });
+  }
+  /** the on-screen Sprint button */
+  setSprint(on: boolean) { this.input.sprintButton = on; }
+
   private zeroInput = () => {
-    this.sent = { x: 0, y: 0, at: performance.now() };
+    this.sent = { x: 0, y: 0, s: false, at: performance.now() };
     this.transport.send({ t: "move", x: 0, y: 0 });
   };
 
@@ -207,6 +214,9 @@ export class GameController {
         if (at && visible) this.scene.event("scrape", ev.x!, ev.y!, mine);
         if (mine) buzz(6);
         break;
+      case "patter":
+        if (at && visible) this.scene.event("scrape", ev.x!, ev.y!, mine); // a puff of dust at the feet
+        break;
       case "catch":
         if (at) this.scene.event("catch", ev.x!, ev.y!, mine);
         if (ev.a) this.scene.act(ev.a, "poke");
@@ -312,13 +322,15 @@ export class GameController {
     const v = this.view;
     // input
     const mv = this.input.vector();
-    if (mv.x !== this.sent.x || mv.y !== this.sent.y) {
-      this.sent = { x: mv.x, y: mv.y, at: now };
-      this.transport.send({ t: "move", x: mv.x, y: mv.y });
+    // sprint only means something for an undisguised hider on the move
+    const sprint = this.input.sprint() && v?.you.role === "hider" && !v.you.dis && (mv.x !== 0 || mv.y !== 0);
+    if (mv.x !== this.sent.x || mv.y !== this.sent.y || sprint !== this.sent.s) {
+      this.sent = { x: mv.x, y: mv.y, s: sprint, at: now };
+      this.sendMove();
     }
     if (v && this.layout) {
       const ents: EntityDraw[] = [];
-      const ahead = this.grid ? this.predictor.step(v, this.grid, mv.x, mv.y, Math.min(0.4, real), now / 1000) : null;
+      const ahead = this.grid ? this.predictor.step(v, this.grid, mv.x, mv.y, Math.min(0.4, real), now / 1000, sprint) : null;
       const walking = mv.x !== 0 || mv.y !== 0;
       const over = v.phase === "roundEnd" || v.phase === "matchEnd", won = this.store.state.summary?.seekerWon;
       for (let p of v.players) {
