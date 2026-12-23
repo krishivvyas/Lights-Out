@@ -35,6 +35,8 @@ export class GameController {
   private last = performance.now();
   private sent = { x: 0, y: 0, at: 0 };
   private layout: HouseLayout | null = null;
+  /** frames drawn with a house and players in them (the loading screen waits for a few) */
+  framesDrawn = 0;
   private grid: Grid | null = null;
   private houseVersion = -1;
   private view: View | null = null;
@@ -343,6 +345,7 @@ export class GameController {
       const pos = this.scene.entityPos(v.you.id) ?? (pid ? this.scene.propWorld(pid) : null);
       const fx = pos?.x ?? v.you.x, fy = pos?.z ?? v.you.y;
       this.scene.frame(dt, fx, fy, mv.x, mv.y, this.mood(v));
+      this.framesDrawn++;
     }
     this.raf = requestAnimationFrame(this.loop);
   };

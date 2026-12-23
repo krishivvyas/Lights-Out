@@ -71,9 +71,11 @@ export class LocalTransport implements Transport {
       const now = performance.now();
       const dt = Math.min(0.1, (now - this.last) / 1000);
       this.last = now;
-      if (this.paused) return;
-      this.engine.step(dt);
+      // paused (e.g. while the loading screen is still up): time stands still, but the picture is still sent so
+      // the house and the kids can load behind the loading screen
+      if (!this.paused) this.engine.step(dt);
       if (this.engine.players.has(this.you)) this.em.emit({ t: "view", v: buildView(this.engine, this.you, { revealAll: this.revealAll }) });
+      if (this.paused) return;
       this.engine.flushEvents();
       if (this.engine.tick % 20 === 0) this.roster();
     }, 1000 / RULES.tickHz);

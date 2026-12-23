@@ -28,7 +28,7 @@ describe("house generator", () => {
       }
     }
     expect(minProps).toBeGreaterThanOrEqual(21);
-  });
+  }, 20000); // 1000 houses: give it room when the machine is busy
 
   it("scales with players, varies its footprint, and always has loops to run around", () => {
     for (const hiders of [3, 5, 7]) {

@@ -54,7 +54,7 @@ check("step: listen → done", await until(word(/DONE/), 5000), await card());
 await sleep(300); await shot("tut-done");
 
 await click("PRACTICE");
-await until(() => page.evaluate(() => !!window.__lo?.ctl.store.state.view));
+await until(() => page.evaluate(() => !!window.__lo?.ctl.store.state.view && !document.querySelector(".loading"))); // the buttons appear when the loading screen lifts
 await click("Settings"); await sleep(200); await click("Test tools"); await sleep(300);
 await click("Skip phase"); await sleep(600);
 check("test tools answer", await page.evaluate(() => document.querySelector(".settings-panel [role=status]")?.textContent.includes("skipped")));

@@ -49,7 +49,7 @@ function SpeedInfo({ ctl }: { ctl: GameController }) {
   useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 1000); return () => clearInterval(t); }, []);
   const s = ctl.scene.stats(), rtt = ctl.transport.kind === "online" ? Math.round((ctl.transport.rtt ?? 0) * 1000) : null;
   const slow = s.fps < 40 || (rtt ?? 0) > 250;
-  return <div className={`mt-2 rounded-lg px-2 py-1 text-xs font-bold ${slow ? "bg-[var(--red-deep)]" : "bg-black/20"}`} role="status">{S.speedInfo(s.fps, rtt)}</div>;
+  return <div className={`mt-2 rounded-lg px-2 py-1 text-xs font-bold ${slow ? "bg-[var(--red-deep)]" : "bg-black/20"}`} aria-live="off">{S.speedInfo(s.fps, rtt)}</div>;
 }
 
 function Check({ label, on, set }: { label: string; on: boolean; set: (v: boolean) => void }) {

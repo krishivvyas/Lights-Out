@@ -211,7 +211,19 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .lobby-settings { display: flex; flex-wrap: wrap; gap: 0.6rem 1.2rem; border-radius: 22px 18px 24px 16px; background: rgba(10, 31, 77, 0.88); padding: 0.7rem 0.9rem; }
 .lobby-settings:disabled .seg button:not(.on) { opacity: 0.45; }
 .lobby-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; margin-top: auto; position: sticky; bottom: 0; z-index: 2; border-radius: 22px 18px 24px 16px; background: rgba(10, 31, 77, 0.96); padding: 0.5rem 0.6rem 0.7rem; }
-.loading { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.5rem; background: radial-gradient(ellipse at 66% 46%, #2f6fc9 0 22%, var(--night) 22.5%); }
+/* loading screen: fades in (no flash when it's quick), the kid bobs and the torch glow breathes on the compositor,
+   so both keep moving while the page is busy; fades out over the finished house */
+.loading { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.5rem; background: var(--night); animation: loadIn 0.18s ease-out both; transition: opacity 0.45s ease, visibility 0s 0.45s; }
+.loading.no-fade { animation: none; }
+.loading.is-leaving { opacity: 0; visibility: hidden; pointer-events: none; }
+.loading-glow { position: absolute; left: 50%; top: 50%; width: min(70vw, 520px); aspect-ratio: 2 / 1; translate: -22% -62%; border-radius: 50%; background: radial-gradient(ellipse, rgba(80, 150, 240, 0.85), rgba(47, 111, 201, 0.35) 55%, transparent 72%); animation: glow 1.6s ease-in-out infinite alternate; pointer-events: none; }
+.loading-kid { position: relative; animation: bob 0.9s ease-in-out infinite alternate; }
+.loading-text { position: relative; animation: breathe 1.6s ease-in-out infinite alternate; }
+@keyframes loadIn { from { opacity: 0; } }
+@keyframes glow { from { opacity: 0.7; scale: 0.96; } to { opacity: 1; scale: 1.04; } }
+@keyframes bob { from { translate: 0 0; } to { translate: 0 -6px; } }
+@keyframes breathe { from { opacity: 0.75; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .loading-glow, .loading-kid, .loading-text { animation: none; } }
 
 /* ---------- HUD ---------- */
 .joy-base { position: absolute; width: 116px; height: 116px; margin: -58px 0 0 -58px; border-radius: 50%; background: rgba(10, 31, 77, 0.45); border: 4px solid rgba(251, 240, 214, 0.65); pointer-events: none; }

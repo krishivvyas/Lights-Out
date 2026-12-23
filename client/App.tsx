@@ -7,6 +7,7 @@ import type { PlayScreen } from "./ui/Play";
 import { KidSprite } from "./ui/Sprites";
 import { S } from "./ui/strings";
 import { warmHudArt } from "./ui/art";
+import Loading from "./ui/Loading";
 
 audio.init();
 
@@ -23,15 +24,6 @@ function fromUrl(): Screen {
   if (path.startsWith("/tutorial")) return { name: "tutorial" };
   const code = /^\/r\/([a-z]{4})\/?$/i.exec(path)?.[1].toUpperCase();
   return code && ROOM_CODE_RE.test(code) ? { name: "room", code } : { name: "home" };
-}
-
-export function Loading() {
-  return (
-    <div className="loading fixed inset-0 text-lg font-black text-white" role="status">
-      <KidSprite color={0} clip="torch" h={170} />
-      <div>{S.loading}</div>
-    </div>
-  );
 }
 
 /** If the game file can't be fetched (offline, or a new version replaced it), say so instead of a blank page. */
