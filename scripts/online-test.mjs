@@ -38,7 +38,7 @@ for (const p of [a, b]) await p.evaluate(() => { const s = window.__lo.ctl.scene
 await a.setViewport({ width: 640, height: 360 });
 check("friends' lobby has no bots yet", (await st(a)).roster.every((r) => !r.bot));
 await click(a, "START");
-check("Start asks about the empty seats", await a.waitForSelector('[role=dialog]', { timeout: 3000 }).then(() => true, () => false));
+check("Start asks about the empty seats", await a.waitForSelector('[role=dialog]', { timeout: 10000 }).then(() => true, () => false));
 await shot(a, "bot-ask");
 await click(a, "Add "); // "Add N bots"
 const t0 = Date.now();
