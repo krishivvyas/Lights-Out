@@ -1,5 +1,9 @@
 /** Display preferences on this device. */
-export interface Prefs { quality: "auto" | "low" | "medium" | "high"; calm: boolean; safeColors: boolean }
+export interface Prefs {
+  quality: "auto" | "low" | "medium" | "high"; calm: boolean; safeColors: boolean;
+  /** hosting a friends' room: on Start, ask about bots for the empty seats, or use the last answer */
+  emptySeats: "ask" | "bots" | "none";
+}
 
 const KEY = "lo.prefs";
 const osCalm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -8,7 +12,7 @@ class PrefStore {
   private v: Prefs;
   private fns = new Set<() => void>();
   constructor() {
-    this.v = { quality: "auto", calm: osCalm(), safeColors: false };
+    this.v = { quality: "auto", calm: osCalm(), safeColors: false, emptySeats: "ask" };
     try { this.v = { ...this.v, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") }; } catch { /* keep defaults */ }
     this.paint();
   }

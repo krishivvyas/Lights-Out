@@ -10,12 +10,15 @@ import { PeerTools } from "./Hud";
 import { MicRow } from "./NoisePanel";
 import SoundButton from "./SoundButton";
 import { S } from "./strings";
+import { prefs } from "../profile/prefs";
 
 /** Waiting room: who is here, the room code to share, and the host's settings. */
 export default function Lobby({ ctl, st, onHome }: { ctl: GameController; st: GameState; onHome: () => void }) {
   const [copied, setCopied] = useState(false);
   const [locker, setLocker] = useState(false);
   const [askBots, setAskBots] = useState(false);
+  const seatsPref = useSyncExternalStore(prefs.subscribe, prefs.get).emptySeats;
+  const startWith = (bots: boolean) => ctl.transport.send(bots ? { t: "start" } : { t: "start", bots: false });
   const isHost = st.host === st.you;
   const me = st.roster.find((r) => r.id === st.you);
   const s = st.settings;
@@ -64,6 +67,7 @@ export default function Lobby({ ctl, st, onHome }: { ctl: GameController; st: Ga
             <Choice label={S.set.rounds} value={s.rounds} options={[[0, S.set.auto], [3, "3"], [5, "5"], [8, "8"]]} onPick={(rounds) => set({ rounds })} />
             <Choice label={S.set.hide} value={s.hideTime} options={[[15, "15 s"], [20, "20 s"], [30, "30 s"]]} onPick={(hideTime) => set({ hideTime })} />
             <Choice label={S.set.seek} value={s.seekTime} options={[[120, "2:00"], [150, "2:30"], [180, "3:00"]]} onPick={(seekTime) => set({ seekTime })} />
+            {isHost && !s.isPublic && <Choice label={S.set.emptySeats} value={seatsPref} options={[["ask", S.set.ask], ["bots", S.set.fillBots], ["none", S.set.justUs]]} onPick={(emptySeats) => prefs.set({ emptySeats })} />}
             <Choice label={S.set.bots} value={s.botDifficulty} options={[["easy", S.set.easy], ["normal", S.set.normal], ["hard", S.set.hard]]} onPick={(botDifficulty) => set({ botDifficulty })} />
             <Choice label={S.set.twists} value={s.modifiers} options={[[true, S.set.on], [false, S.set.off]]} onPick={(modifiers) => set({ modifiers })} />
             <Choice label={S.set.voice} value={s.voice} options={[["proximity", S.set.open], ["ptt", S.set.ptt], ["off", S.set.off]]} onPick={(voice) => set({ voice })} />
@@ -77,14 +81,21 @@ export default function Lobby({ ctl, st, onHome }: { ctl: GameController; st: Ga
           {st.startsIn > 0 && <div className="text-lg font-black text-[var(--mustard)]">{S.startsIn(st.startsIn)}</div>}
           {isHost
             ? <button className="menu-btn btn-yellow px-10 text-xl" onClick={() => {
-                // friends' room with empty seats: ask about bots first (public rooms are always topped up)
-                if (!s?.isPublic && st.roster.length < RULES.botSeats) setAskBots(true);
-                else ctl.transport.send({ t: "start" });
+                // friends' room with empty seats: ask about bots first, or use the answer remembered from last time
+                // (public rooms are always topped up)
+                if (s?.isPublic || st.roster.length >= RULES.botSeats) startWith(true);
+                else if (seatsPref === "ask") setAskBots(true);
+                else startWith(seatsPref === "bots");
               }}>{S.start}</button>
             : <button className={`menu-btn px-8 text-lg ${me?.ready ? "btn-teal" : "btn-yellow"}`} aria-pressed={!!me?.ready} onClick={() => ctl.transport.send({ t: "ready", v: !me?.ready })}>{me?.ready ? S.readyOn : S.readyOff}</button>}
         </div>
       </div>
-      {askBots && isHost && <BotAsk people={st.roster.length} onPick={(bots) => { setAskBots(false); if (bots !== null) ctl.transport.send(bots ? { t: "start" } : { t: "start", bots: false }); }} />}
+      {askBots && isHost && <BotAsk people={st.roster.length} onPick={(bots) => {
+        setAskBots(false);
+        if (bots === null) return;
+        prefs.set({ emptySeats: bots ? "bots" : "none" }); // remembered: next Start won't ask (change it under "Empty seats")
+        startWith(bots);
+      }} />}
       {locker && <Locker onClose={() => setLocker(false)} inRoom={{ color: me?.color ?? 0, send: (look) => ctl.transport.send({ t: "look", look }) }} />}
     </div>
   );
@@ -109,7 +120,8 @@ function BotAsk({ people, onPick }: { people: number; onPick: (bots: boolean | n
           <button className="menu-btn btn-yellow" autoFocus onClick={() => onPick(true)}>{S.botAsk.yes(empty)}</button>
           <button className="menu-btn btn-teal" onClick={() => onPick(false)}>{need > 0 ? S.botAsk.noNeeds(need) : S.botAsk.no}</button>
         </div>
-        <button className="mt-3 text-xs font-bold underline opacity-80" onClick={() => onPick(null)}>{S.botAsk.cancel}</button>
+        <p className="mt-3 text-[11px] font-bold opacity-70">{S.botAsk.remember}</p>
+        <button className="mt-2 text-xs font-bold underline opacity-80" onClick={() => onPick(null)}>{S.botAsk.cancel}</button>
       </div>
     </div>
   );

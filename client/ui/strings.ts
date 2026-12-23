@@ -110,11 +110,12 @@ export const S = {
     noNeeds: (k: number) => `Just us + ${k} bot${k === 1 ? "" : "s"}`,
     min: (m: number) => `A game needs at least ${m} players.`,
     cancel: "Not yet",
+    remember: "We'll remember your answer. Change it any time under “Empty seats”.",
   },
   readyOff: "I'M READY",
   readyOn: "✅ READY",
   set: {
-    seekers: "Seekers", rounds: "Rounds", hide: "Time to hide", seek: "Time to seek", bots: "Bots", twists: "Surprise twists", voice: "Voice chat", who: "Who can join",
+    seekers: "Seekers", rounds: "Rounds", hide: "Time to hide", seek: "Time to seek", bots: "Bots", emptySeats: "Empty seats", ask: "Ask", fillBots: "Bots", justUs: "Just us", twists: "Surprise twists", voice: "Voice chat", who: "Who can join",
     auto: "Auto", easy: "Easy", normal: "Normal", hard: "Hard", on: "On", off: "Off", open: "Open", ptt: "Hold to talk", friends: "Friends", anyone: "Anyone",
   },
   talk: "Talk",

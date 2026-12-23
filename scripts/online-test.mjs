@@ -41,6 +41,7 @@ await click(a, "START");
 check("Start asks about the empty seats", await a.waitForSelector('[role=dialog]', { timeout: 10000 }).then(() => true, () => false));
 await shot(a, "bot-ask");
 await click(a, "Add "); // "Add N bots"
+check("the answer is remembered for next time", await a.evaluate(() => JSON.parse(localStorage.getItem("lo.prefs") ?? "{}").emptySeats === "bots"));
 const t0 = Date.now();
 sa = await until(a, (s) => s.phase === "hide", 20000);
 const left = await a.evaluate(() => { const l = window.__lo; return { left: l.ctl.store.state.view.timeLeft, tick: l.ctl.store.state.view.tick, rtt: +l.transport.rtt.toFixed(2) }; });
@@ -79,6 +80,13 @@ await click(a, "QUICK"); await click(b, "QUICK");
 check("quick join puts both in one room", !!sa?.code && sa.code === sb?.code, [sa, sb]);
 sa = await until(a, (s) => s.phase === "reveal" || s.phase === "hide", 15000);
 check("public room starts by itself", sa.phase === "reveal" || sa.phase === "hide", sa.phase);
+// a new friends' room made by the same host (same browser storage): Start uses the remembered answer (bots), no question
+await a.goto(BASE + "/", { waitUntil: "networkidle0" });
+await click(a, "CREATE");
+sa = await until(a, (s) => s.phase === "lobby" && !!s.code && s.host === s.you);
+await click(a, "START");
+sa = await until(a, (s) => s.phase === "reveal" || s.phase === "hide", 15000);
+check("remembered answer: starts without asking, seats filled", sa?.phase !== "lobby" && sa?.roster?.length === 6 && !(await a.$("[role=dialog]")), { phase: sa?.phase, n: sa?.roster?.length });
 check("no console errors", !errors.length, errors);
 await browser.close();
 console.log(failed ? `${failed} FAILED` : "ALL OK");
