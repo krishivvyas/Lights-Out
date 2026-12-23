@@ -3,6 +3,10 @@ export const RULES = {
   tickHz: 20,
   maxPlayers: 8,
   minPlayers: 4,
+  /** online rooms: seats bots fill up to (public rooms always; friends' rooms if the host says yes on Start) */
+  botSeats: 6,
+  /** fewest players a match can have (one seeker, two hiders): "no bots" still adds bots up to this */
+  minMatch: 3,
 
   // phases
   roleRevealTime: 3,

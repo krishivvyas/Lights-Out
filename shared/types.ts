@@ -228,7 +228,8 @@ export type ClientMsg =
   | GameInput
   | { t: "hello"; name: string; key: string; look?: string; color?: number; create?: boolean; pub?: boolean }
   | { t: "settings"; s: Partial<MatchSettings> }
-  | { t: "start" }
+  /** host starts the match; `bots: false` = no bots in the empty seats (only as many as the game needs). Missing = bots. */
+  | { t: "start"; bots?: boolean }
   | { t: "ready"; v: boolean }
   | { t: "kick"; id: string }
   | { t: "report"; id: string }
@@ -267,7 +268,9 @@ export function parseClientMsg(raw: string): ClientMsg | null {
     case "move":
       if (!num(o.x, -1.01, 1.01) || !num(o.y, -1.01, 1.01)) return null;
       return o.s === 1 ? { t: "move", x: o.x, y: o.y, s: 1 } : { t: "move", x: o.x, y: o.y };
-    case "action": case "secondary": case "start": case "playAgain":
+    case "start":
+      return o.bots === false ? { t: "start", bots: false } : { t: "start" };
+    case "action": case "secondary": case "playAgain":
       return { t: o.t } as ClientMsg;
     case "emote":
       if (!num(o.e, 0, EMOTES.length - 1) || !Number.isInteger(o.e)) return null;

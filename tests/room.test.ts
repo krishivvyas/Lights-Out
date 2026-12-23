@@ -25,16 +25,33 @@ const run = (room: RoomCore, sec: number) => { for (let i = 0; i < sec * 20; i++
 const create = () => { const room = new RoomCore("ABCD", { adminKey: "s3cret" }); return { room, a: join(room, "Asha", { create: true }) }; };
 
 describe("online room", () => {
-  it("needs create for a new code, refuses a taken one, and fills seats with bots", () => {
+  it("needs create for a new code, refuses a taken one; a friends' lobby shows only people", () => {
     const room = new RoomCore("ABCD");
     expect(join(room, "Lost").closed).toBe(CLOSE.noRoom);
     const a = join(room, "Asha", { create: true });
     expect(a.last("welcome")!.host).toBe(a.id);
-    expect(a.last("roster")!.roster).toHaveLength(ROOM.seats);
+    expect(a.last("roster")!.roster).toHaveLength(1);
     expect(join(room, "Other", { create: true }).closed).toBe(CLOSE.taken);
     const b = join(room, "Bela");
-    expect(b.last("roster")!.roster.filter((r) => !r.bot)).toHaveLength(2);
-    expect(b.last("roster")!.roster).toHaveLength(ROOM.seats);
+    expect(b.last("roster")!.roster.map((r) => r.bot)).toEqual([false, false]);
+  });
+
+  it("the host chooses on Start: bots fill the empty seats, or only as many as the game needs", () => {
+    for (const [bots, humans, total] of [[true, 2, ROOM.seats], [false, 2, ROOM.minPlayers], [false, 4, 4]] as const) {
+      const { room, a } = create();
+      for (let i = 1; i < humans; i++) join(room, "Kid " + i);
+      say(room, a, bots ? { t: "start" } : { t: "start", bots: false });
+      expect(room.engine!.phase, `bots ${bots}, ${humans} people`).not.toBe("lobby");
+      expect(room.engine!.players.size, `bots ${bots}, ${humans} people`).toBe(total);
+    }
+  });
+
+  it("public rooms keep their lobby topped up with bots, and lose them when made private", () => {
+    const { room, a } = create();
+    say(room, a, { t: "settings", s: { isPublic: true } });
+    expect(room.engine!.players.size).toBe(ROOM.seats);
+    say(room, a, { t: "settings", s: { isPublic: false } });
+    expect(room.engine!.bots()).toHaveLength(0);
   });
 
   it("holds 8 humans and turns the 9th away", () => {

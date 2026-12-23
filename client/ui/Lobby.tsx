@@ -15,6 +15,7 @@ import { S } from "./strings";
 export default function Lobby({ ctl, st, onHome }: { ctl: GameController; st: GameState; onHome: () => void }) {
   const [copied, setCopied] = useState(false);
   const [locker, setLocker] = useState(false);
+  const [askBots, setAskBots] = useState(false);
   const isHost = st.host === st.you;
   const me = st.roster.find((r) => r.id === st.you);
   const s = st.settings;
@@ -75,16 +76,44 @@ export default function Lobby({ ctl, st, onHome }: { ctl: GameController; st: Ga
           <div className="w-56 px-2"><MicRow mic={ctl.mic} /></div>
           {st.startsIn > 0 && <div className="text-lg font-black text-[var(--mustard)]">{S.startsIn(st.startsIn)}</div>}
           {isHost
-            ? <button className="menu-btn btn-yellow px-10 text-xl" onClick={() => ctl.transport.send({ t: "start" })}>{S.start}</button>
+            ? <button className="menu-btn btn-yellow px-10 text-xl" onClick={() => {
+                // friends' room with empty seats: ask about bots first (public rooms are always topped up)
+                if (!s?.isPublic && st.roster.length < RULES.botSeats) setAskBots(true);
+                else ctl.transport.send({ t: "start" });
+              }}>{S.start}</button>
             : <button className={`menu-btn px-8 text-lg ${me?.ready ? "btn-teal" : "btn-yellow"}`} aria-pressed={!!me?.ready} onClick={() => ctl.transport.send({ t: "ready", v: !me?.ready })}>{me?.ready ? S.readyOn : S.readyOff}</button>}
         </div>
       </div>
+      {askBots && isHost && <BotAsk people={st.roster.length} onPick={(bots) => { setAskBots(false); if (bots !== null) ctl.transport.send(bots ? { t: "start" } : { t: "start", bots: false }); }} />}
       {locker && <Locker onClose={() => setLocker(false)} inRoom={{ color: me?.color ?? 0, send: (look) => ctl.transport.send({ t: "look", look }) }} />}
     </div>
   );
 }
 
 const BOT_CLIPS = ["idle", "laugh", "shush", "sleepy", "peek"] as const;
+
+/** Start in a friends' room with empty seats: fill them with bots, or play with just the people here? */
+function BotAsk({ people, onPick }: { people: number; onPick: (bots: boolean | null) => void }) {
+  const empty = RULES.botSeats - people;
+  const need = Math.max(0, RULES.minMatch - people);
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center overlay p-4 text-center text-white" onClick={() => onPick(null)}>
+      <div role="dialog" aria-modal="true" aria-label={S.botAsk.title(empty)} className="panel w-[min(92vw,420px)] p-6 panel-pop" onClick={(e) => e.stopPropagation()}>
+        <div className="flex justify-center gap-1">
+          {Array.from({ length: Math.min(empty, 5) }, (_, i) => <KidSprite key={i} color={(i * 3 + 2) % 8} look="" clip={BOT_CLIPS[i % BOT_CLIPS.length]} offset={i * 5} h={70} />)}
+        </div>
+        <div className="mt-2 text-xl font-black text-[var(--mustard)]">{S.botAsk.title(empty)}</div>
+        <p className="mt-1 text-sm font-bold">{S.botAsk.body}</p>
+        {need > 0 && <p className="mt-1 text-xs font-bold opacity-80">{S.botAsk.min(RULES.minMatch)}</p>}
+        <div className="mt-5 flex flex-wrap justify-center gap-3">
+          <button className="menu-btn btn-yellow" autoFocus onClick={() => onPick(true)}>{S.botAsk.yes(empty)}</button>
+          <button className="menu-btn btn-teal" onClick={() => onPick(false)}>{need > 0 ? S.botAsk.noNeeds(need) : S.botAsk.no}</button>
+        </div>
+        <button className="mt-3 text-xs font-bold underline opacity-80" onClick={() => onPick(null)}>{S.botAsk.cancel}</button>
+      </div>
+    </div>
+  );
+}
 
 function Choice<T extends string | number | boolean>({ label, value, options, onPick }: { label: string; value: T; options: [T, string][]; onPick: (v: T) => void }) {
   return (

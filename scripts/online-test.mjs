@@ -25,7 +25,7 @@ const a = await person(1280, 720, false), b = await person(844, 390, true);
 await a.goto(BASE + "/", { waitUntil: "networkidle0" });
 await sleep(600); await shot(a, "home");
 await click(a, "CREATE");
-let sa = await until(a, (s) => s.phase === "lobby" && s.roster.length === 6);
+let sa = await until(a, (s) => s.phase === "lobby" && s.roster.length === 1 && !!s.code);
 check("create a room", sa?.phase === "lobby", sa);
 await b.goto(`${BASE}/r/${sa.code}`, { waitUntil: "networkidle0" });
 let sb = await until(b, (s) => s.phase === "lobby");
@@ -36,7 +36,11 @@ await shot(a, "lobby"); await shot(b, "lobby-phone");
 // two software-rendered pages share this CPU: keep them light, this test is about the network
 for (const p of [a, b]) await p.evaluate(() => { const s = window.__lo.ctl.scene; s.qualityMgr.auto = false; s.lighting.setQuality("low"); });
 await a.setViewport({ width: 640, height: 360 });
+check("friends' lobby has no bots yet", (await st(a)).roster.every((r) => !r.bot));
 await click(a, "START");
+check("Start asks about the empty seats", await a.waitForSelector('[role=dialog]', { timeout: 3000 }).then(() => true, () => false));
+await shot(a, "bot-ask");
+await click(a, "Add "); // "Add N bots"
 const t0 = Date.now();
 sa = await until(a, (s) => s.phase === "hide", 20000);
 const left = await a.evaluate(() => { const l = window.__lo; return { left: l.ctl.store.state.view.timeLeft, tick: l.ctl.store.state.view.tick, rtt: +l.transport.rtt.toFixed(2) }; });

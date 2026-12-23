@@ -101,6 +101,16 @@ export const S = {
   kick: (n: string) => `Remove ${n}`,
   startsIn: (n: number) => `Starting in ${n}…`,
   start: "START",
+  botAsk: {
+    title: (n: number) => `${n} empty seat${n === 1 ? "" : "s"}`,
+    body: "Fill them with bots? They hide, seek and giggle like players.",
+    yes: (n: number) => `Add ${n} bot${n === 1 ? "" : "s"}`,
+    no: "Just us",
+    /** fewer people than a game needs */
+    noNeeds: (k: number) => `Just us + ${k} bot${k === 1 ? "" : "s"}`,
+    min: (m: number) => `A game needs at least ${m} players.`,
+    cancel: "Not yet",
+  },
   readyOff: "I'M READY",
   readyOn: "✅ READY",
   set: {

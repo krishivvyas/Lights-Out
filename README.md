@@ -20,7 +20,7 @@ Made with 💖 by LaughingHermit
 | 🔦 **Seeker** | The house is dark. Use your torch, watch the noise radar, and poke anything suspicious. A wrong poke leaves you dizzy for a moment. Pick up batteries before the torch dies. |
 | 👻 **Ghost** | You were caught. Float through walls and use your one BOO to help or trick the seeker. |
 
-A round is 20 seconds of hiding and 2½ minutes of seeking. Everyone gets a turn as the seeker. Bots fill the empty seats.
+A round is 20 seconds of hiding and 2½ minutes of seeking. Everyone gets a turn as the seeker. In a friends' room the host is asked on Start whether bots should fill the empty seats; public rooms always fill them with bots.
 
 Seekers can **listen**: they hear hiders who talk or laugh nearby, and the Listen button (E) shows ripples where something made a noise in the last few seconds.
 

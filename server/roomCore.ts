@@ -44,7 +44,8 @@ interface Session {
 
 export const ROOM = {
   /** seats shown in a room with few humans; bots fill up to here */
-  seats: 6,
+  seats: RULES.botSeats,
+  minPlayers: RULES.minMatch,
   msgsPerSecond: 60,
   maxBad: 20,
   helloTimeout: 10,
@@ -246,13 +247,14 @@ export class RoomCore {
     for (let i = 2; ; i++) { const n = `${name.slice(0, 14)} ${i}`; if (!used.has(n)) return n; }
   }
 
-  /** Lobby only: bots top the room up to ROOM.seats and step aside for humans. */
-  private fillBots() {
+  /** Lobby only. Public rooms: bots top the room up to ROOM.seats and step aside for humans. Friends' rooms show only
+   *  people (the host is asked about bots on Start), so `to` defaults to 0 there. */
+  private fillBots(to = this.engine?.settings.isPublic ? ROOM.seats : 0) {
     const e = this.engine;
     if (!e || e.phase !== "lobby") return;
     const bots = e.bots().filter((b) => !this.awaySince.has(b.id));
-    for (let n = e.players.size; n > ROOM.seats && bots.length; n--) e.removePlayer(bots.pop()!.id);
-    while (e.players.size < ROOM.seats) e.addPlayer(newId(), uniqueBotName([...e.players.values()].map((p) => p.name)), { bot: true, difficulty: e.settings.botDifficulty });
+    for (let n = e.players.size; n > to && bots.length; n--) e.removePlayer(bots.pop()!.id);
+    while (e.players.size < to) e.addPlayer(newId(), uniqueBotName([...e.players.values()].map((p) => p.name)), { bot: true, difficulty: e.settings.botDifficulty });
   }
 
   private sendRoster() {
@@ -292,12 +294,12 @@ export class RoomCore {
         if (!isHost || !idle) return;
         Object.assign(e.settings, m.s);
         if (m.s.botDifficulty) for (const b of e.bots()) b.difficulty = m.s.botDifficulty;
-        if (m.s.isPublic !== undefined) this.countdown = 0; // a host who flips the switch starts by hand
+        if (m.s.isPublic !== undefined) { this.countdown = 0; this.fillBots(); } // a host who flips the switch starts by hand; bots come or go with it
         this.sendRoster();
         this.report();
         break;
       case "start":
-        if (isHost && e.phase === "lobby") this.start(e);
+        if (isHost && e.phase === "lobby") this.start(e, m.bots !== false);
         break;
       case "playAgain":
         if (e.phase !== "matchEnd") return;
@@ -358,10 +360,10 @@ export class RoomCore {
     this.sendRoster();
   }
 
-  private start(e: Engine) {
+  private start(e: Engine, bots = true) {
     this.countdown = 0;
     this.ready.clear();
-    this.fillBots();
+    this.fillBots(bots || e.settings.isPublic ? ROOM.seats : ROOM.minPlayers);
     e.startMatch();
     this.sendRoster();
   }
